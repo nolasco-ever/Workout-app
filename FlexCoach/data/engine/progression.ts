@@ -134,6 +134,25 @@ const initialTarget = (entry: WorkoutExercise): SetTarget => ({
   distanceM: entry.startingDistanceM,
 });
 
+/**
+ * An earlier log's target, with any weight or reps it never set filled in
+ * from what was done in it, set by set. An exercise added to a quick
+ * workout starts with no weight, so its target alone would carry "—" into
+ * the next workout even though the sets were logged (build 22 feedback).
+ */
+const filledFromDone = (log: SessionExercise): SetTarget => {
+  const done = workingSets(log.sets);
+  const t = log.target;
+  if (done.length === 0) return t;
+  const goals = Array.from({ length: t.sets }, (_, i) => {
+    const goal = goalFor(t, i);
+    const did = done[Math.min(i, done.length - 1)];
+    return { weightKg: goal.weightKg ?? did.weightKg, reps: goal.reps ?? did.reps };
+  });
+  if (goals.every((g, i) => g.weightKg === goalFor(t, i).weightKg && g.reps === goalFor(t, i).reps)) return t;
+  return { ...withPerSet(t.sets, goals), durationSec: t.durationSec, distanceM: t.distanceM };
+};
+
 /** Carry a target forward unchanged, sized to the plan's current set count. */
 const carry = (target: SetTarget, sets: number): SetTarget => {
   const goals = Array.from({ length: sets }, (_, i) => goalFor(target, Math.min(i, Math.max(0, (target.perSet?.length ?? target.sets) - 1))));
@@ -170,7 +189,8 @@ export const progressExercise = (prescribed: WorkoutExercise, logs: SessionExerc
   if (judged.length === 0) {
     const base = logs[logs.length - 1] ?? fallback;
     if (!base) return summary(entry, null, initialTarget(entry), 'start', 0, 0);
-    return summary(entry, base.target, carry(base.target, entry.sets), 'hold', 0, 0);
+    const from = filledFromDone(base);
+    return summary(entry, from, carry(from, entry.sets), 'hold', 0, 0);
   }
 
   const latest = judged[judged.length - 1];

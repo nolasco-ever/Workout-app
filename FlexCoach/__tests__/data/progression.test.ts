@@ -131,6 +131,13 @@ describe('progressExercise: weighted lifts, judged per cycle', () => {
     expect(p.target).toMatchObject({ reps: 9, weightKg: 35 });
   });
 
+  it('fills a weight the last log never set from what was lifted (an exercise added to a quick workout)', () => {
+    const quick = lastSession({ reps: 8, weightKg: null }, three(43, 8));
+    const p = progressExercise(entry(), [], quick, 'kg');
+    expect(p.change).toBe('hold');
+    expect(p.target).toMatchObject({ reps: 8, weightKg: 43 });
+  });
+
   it('ignores warm-up sets when judging', () => {
     const logs = [lastSession({ reps: 10, weightKg: 30 }, [set({ reps: 8, weightKg: 15, warmup: true }), ...three(30, 10)])];
     expect(progressExercise(entry(), logs, null, 'kg').target.weightKg).toBe(32.5);
