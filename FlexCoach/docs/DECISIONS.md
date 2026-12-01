@@ -4,6 +4,27 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-01 · A cardio workout's page: Duration on top, everything measured below
+
+- **Project:** FlexCoach
+- **Type:** design
+- **Decision:** A cardio workout's page shows its Duration (Start to Stop, the
+  one time a cardio workout has) centred and large at the top, then the
+  cardio done screen's table (distance, pace or speed, avg and max heart
+  rate, calories; console-scanned numbers keep their camera mark; empty
+  rows left out), reactions, and an outdoor run's route map. The entry card
+  is gone, since it repeated the top; it comes back only while editing. The
+  done screen gains Max heart rate and its time is labelled Duration too.
+- **Why:** Tester: "All the data collected should be displayed here i.e.
+  calories, avg pace" (build 22 fb-14). Owner: keep it consistent, drop the
+  card that repeats the top, lean on option A's table, Duration centred and a
+  little bigger; "cardio workouts are their own thing ... there's only 1
+  time. Call it duration"; scanned numbers stay marked; add max heart rate to
+  the done screen.
+- **Source:** feature work, B22-17.
+- **Decided by:** owner. Relabelling the done screen's Time as Duration is
+  Claude's reading of "only 1 time. Call it duration".
+
 ## 2026-11-27 · Past streaks on a grey band
 
 - **Project:** FlexCoach

@@ -79,6 +79,7 @@ describe('the cardio done table (v1 #10.7)', () => {
       ['Distance', '2.58 mi'],
       ['Pace', '9:46 per mi'],
       ['Avg heart rate', '148 bpm'],
+      ['Max heart rate', '170 bpm'],
       ['Calories', '312 kcal'],
     ]);
     expect(rows.some(r => r.scanned)).toBe(false);
@@ -90,6 +91,7 @@ describe('the cardio done table (v1 #10.7)', () => {
       ['Distance', '2.61 mi', 'distance'],
       ['Pace', '9:39 per mi', undefined],
       ['Avg heart rate', '148 bpm', undefined],
+      ['Max heart rate', '170 bpm', undefined],
       ['Calories', '330 kcal', 'calories'],
       ['Avg speed', '6.2 mph', 'speed'],
     ]);

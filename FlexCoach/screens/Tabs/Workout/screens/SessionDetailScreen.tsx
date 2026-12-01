@@ -21,6 +21,12 @@ import { useTheme } from '../../../../theme';
 import { useTabScrollInset } from '../../../../navigation/useTabBarInset';
 import { SetDraft, SetHeader, SetRow } from '../components/SetRow';
 import { LoggedExerciseCard } from '../components/LoggedExerciseCard';
+import { soleCardioSet } from '../components/CardioDone';
+import { cardioDoneRows, cardioScreenKind } from '../../../../data/engine/cardioScreen';
+import { SurfaceCard } from '../../../../components/cards/SurfaceCard';
+import { Icon } from '../../../../components/icons/Icon';
+import { RouteMap } from '../../../../components/maps/RouteMap';
+import { decodeRoute } from '../../../../data/engine/route';
 import { fromDraft, toDraft, Units, unitLabels } from '../components/setDrafts';
 import { watchStats } from '../../../../data/liveActivity/watchMetrics';
 import { withSharingDefaults } from '../../../../data/engine/sharing';
@@ -57,7 +63,7 @@ export const SessionDetailScreen = () => {
 export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { sessionId: string; workoutName?: string; embedded?: boolean }) => {
   const navigation = useNavigation<NativeStackNavigationProp<Params>>();
   const params = { sessionId, workoutName };
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, radius, fonts } = useTheme();
   const bottomInset = useTabScrollInset();
   const { uid, profile } = useAuth();
   const units: Units = { weight: profile?.weightUnit ?? 'lb', distance: profile?.distanceUnit ?? 'mi' };
@@ -191,6 +197,9 @@ export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { se
     const duration = shown.finishedAt ? Math.round((shown.finishedAt - shown.startedAt) / 1000) : null;
     return { setsDone, duration, volume: toDisplayWeight(totalVolumeKg([shown]), units.weight) ?? 0, cardio: cardioStats(shown, units.distance) };
   }, [shown, units.weight, units.distance]);
+  // A cardio workout, read-only: its one entry and the done screen's rows, plus the Watch's max heart rate.
+  const cardioSet = shown ? soleCardioSet(shown) : null;
+  const cardioView = cardioSet && !editing && shown ? { set: cardioSet, rows: cardioDoneRows(cardioScreenKind(shown.exercises[0].exerciseId), cardioSet, shown.watch, units.distance) } : null;
   const recordSets = useMemo(
     () => (shown && earlier ? recordSetIds(shown, findPersonalRecords([shown], earlier.filter(e => e.id !== shown.id && e.startedAt < shown.startedAt))) : new Set<string>()),
     [shown, earlier],
@@ -215,33 +224,73 @@ export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { se
         >
           {/* Drawn inside another screen: the workout's name, since the header is the host's. It scrolls with the rest. */}
           {embedded && <CustomText variant="heading" numberOfLines={1}>{shown.workoutName}</CustomText>}
-          <View>
-            <CustomText variant="overline" color={colors.inkMuted}>{longDate(shown.date)}</CustomText>
-            <View style={{ flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm }}>
-              <Stat label="Time" value={stats.duration === null ? '—' : formatDuration(stats.duration)} />
-              {(stats.setsDone > 0 || stats.cardio.length === 0) && <Stat label="Sets" value={String(stats.setsDone)} />}
-              {(stats.volume > 0 || stats.cardio.length === 0) && <Stat label={`Volume ${units.weight}`} value={Math.round(stats.volume).toLocaleString()} />}
+          {/* A cardio workout is one activity, timed from Start to Stop (B22-17): its duration on top, then everything
+              measured, as on its done screen; the entry card only comes back to fix a number. */}
+          {cardioView ? (
+            <>
+              <View style={{ gap: spacing.sm }}>
+                <CustomText variant="overline" color={colors.inkMuted}>{longDate(shown.date)}</CustomText>
+                <View style={{ alignItems: 'center', gap: 2 }}>
+                  <CustomText variant="overline" color={colors.inkMuted}>Duration</CustomText>
+                  <CustomText style={{ fontFamily: fonts.display.bold, fontSize: 44, lineHeight: 50, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{formatDuration(cardioView.set.durationSec ?? stats.duration)}</CustomText>
+                </View>
+              </View>
+              {cardioView.rows.length > 0 && (
+                <SurfaceCard style={{ paddingVertical: 0, paddingHorizontal: spacing.md }}>
+                  {cardioView.rows.map((row, i) => (
+                    <View
+                      key={row.key}
+                      accessible
+                      accessibilityLabel={`${row.label}, ${row.value}${row.scanned ? ', from the console' : ''}`}
+                      style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.line }}
+                    >
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <CustomText variant="body">{row.label}</CustomText>
+                        {/* Read off the machine's console, marked as on the done screen. */}
+                        {row.scanned && <Icon icon={generalIcons.camera} size={15} color={colors.inkMuted} />}
+                      </View>
+                      <CustomText variant="bodyStrong">{row.value}</CustomText>
+                    </View>
+                  ))}
+                </SurfaceCard>
+              )}
+              {cardioView.set.route && (
+                <View style={{ height: 200, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line }}>
+                  <RouteMap points={decodeRoute(cardioView.set.route.line)} style={{ flex: 1 }} />
+                </View>
+              )}
+              {cardioView.set.route && routesShared && <CustomText variant="caption" color={colors.inkMuted}>Buddies see this map too</CustomText>}
+            </>
+          ) : (
+            <View>
+              <CustomText variant="overline" color={colors.inkMuted}>{longDate(shown.date)}</CustomText>
+              <View style={{ flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm }}>
+                <Stat label="Time" value={stats.duration === null ? '—' : formatDuration(stats.duration)} />
+                {(stats.setsDone > 0 || stats.cardio.length === 0) && <Stat label="Sets" value={String(stats.setsDone)} />}
+                {(stats.volume > 0 || stats.cardio.length === 0) && <Stat label={`Volume ${units.weight}`} value={Math.round(stats.volume).toLocaleString()} />}
+              </View>
+              {/* Cardio is not a set: each exercise by its name, with its distance and time. */}
+              {stats.cardio.length > 0 && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, marginTop: spacing.md }}>
+                  {stats.cardio.map((s, i) => <Stat key={`${s.label}-${i}`} label={s.label} value={s.value} />)}
+                </View>
+              )}
+              {/* Tracked on an Apple Watch: its calories and heart rate (v1 #6). */}
+              {watchStats(shown.watch).length > 0 && (
+                <View style={{ flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md }}>
+                  {watchStats(shown.watch).map(s => <Stat key={s.label} label={s.label} value={s.value} />)}
+                </View>
+              )}
             </View>
-            {/* Cardio is not a set: each exercise by its name, with its distance and time. */}
-            {stats.cardio.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, marginTop: spacing.md }}>
-                {stats.cardio.map((s, i) => <Stat key={`${s.label}-${i}`} label={s.label} value={s.value} />)}
-              </View>
-            )}
-            {/* Tracked on an Apple Watch: its calories and heart rate (v1 #6). */}
-            {watchStats(shown.watch).length > 0 && (
-              <View style={{ flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md }}>
-                {watchStats(shown.watch).map(s => <Stat key={s.label} label={s.label} value={s.value} />)}
-              </View>
-            )}
-          </View>
+
+          )}
 
           <OwnReactions items={activity} />
 
           {/* Skipped exercises come last, as they did in the workout (build 22). An exercise with nothing logged is left
               out unless it was skipped, or while editing, where a forgotten set can still be ticked. */}
           {[...shown.exercises]
-            .filter(ex => editing || ex.skipped || ex.sets.some(st => st.completed))
+            .filter(ex => !cardioView && (editing || ex.skipped || ex.sets.some(st => st.completed)))
             .sort((a, b) => Number(!!a.skipped) - Number(!!b.skipped) || a.order - b.order)
             .map(ex => {
               const labels = unitLabels(ex, units);

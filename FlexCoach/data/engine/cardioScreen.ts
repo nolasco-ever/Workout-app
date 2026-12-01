@@ -64,7 +64,8 @@ export const speedPerHour = (distanceM: number | null, elapsedSec: number, unit:
   distanceM && distanceM >= 10 && elapsedSec > 0 ? distanceM / perUnit(unit) / (elapsedSec / 3600) : null;
 
 export interface DoneRow {
-  key: CardioStat;
+  /** Max heart rate rides with the average: the Watch measures both (build 22, B22-17). */
+  key: CardioStat | 'maxHeartRate';
   label: string;
   value: string;
   /** Set when the number came from a console scan: it can be edited or removed. */
@@ -105,6 +106,7 @@ export const cardioDoneRows = (kind: CardioScreenKind, set: Pick<LoggedSet, 'dis
       }
       case 'heartRate':
         if (watch?.avgBpm) rows.push({ key: stat, label: 'Avg heart rate', value: `${watch.avgBpm} bpm` });
+        if (watch?.maxBpm) rows.push({ key: 'maxHeartRate', label: 'Max heart rate', value: `${watch.maxBpm} bpm` });
         break;
       case 'calories':
         if (scan?.kcal !== undefined) rows.push({ key: stat, label: 'Calories', value: `${scan.kcal} kcal`, scanned: 'calories' });

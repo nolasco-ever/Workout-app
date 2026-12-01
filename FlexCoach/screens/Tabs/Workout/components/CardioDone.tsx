@@ -145,7 +145,8 @@ export const CardioDone = ({ result, onDone }: { result: SessionResult; onDone: 
           )}
           <CustomText variant="title" centered accessibilityRole="header">{exercise.exerciseName} done</CustomText>
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <CustomText variant="overline" color={colors.inkMuted}>Time</CustomText>
+            {/* One time, Start to Stop: its duration (owner, 2026-12-01). */}
+            <CustomText variant="overline" color={colors.inkMuted}>Duration</CustomText>
             <CustomText style={{ fontFamily: fonts.display.bold, fontSize: 56, lineHeight: 62, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{formatDuration(set.durationSec ?? result.durationSec)}</CustomText>
           </View>
         </View>
