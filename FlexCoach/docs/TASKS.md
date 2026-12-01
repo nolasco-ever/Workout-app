@@ -57,6 +57,21 @@ Research
       iPhone; read the Fitness workout from Apple Health instead. Health import
       is now v1 (owner, 2026-11-25), see v1 #10.
 
+Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
+of these are fixed or addressed before build 23 is cut.
+- [ ] B22-20 An indicator in the session header once every set is done, so
+      there's no need to open the exercise list to check before finishing
+      (af-1). **Canvas first.**
+- [ ] B22-21 Switch a planned outdoor run to another kind of running (e.g.
+      treadmill) when the weather doesn't allow it (af-2). Behaviour: ask.
+- [x] B22-22 This cycle missed Recumbent Bike on the days it shares with
+      Treadmill Running (af-3). Bug: Start next cycle from the cycle review
+      used the plan as it was when the review opened, so an "Adjust plan"
+      edit made there was left out of the new cycle.
+- [x] B22-23 No pre-filled numbers for an exercise last done in a quick
+      workout (af-4). Bug: its target had no weight, and that empty target
+      carried over instead of the sets actually lifted.
+
 ## Build 21 tester feedback (2026-11-14)
 
 Exports in `~/Documents/FlexCoach_Feedback/build_21/` (`testflight_feedback`,

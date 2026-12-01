@@ -390,7 +390,11 @@ export const markCycleReportPrompted = async (uid: Id, cycle: Cycle): Promise<Cy
   return updated;
 };
 
-export const startNextCycle = async (uid: Id, plan: Plan, cycle: Cycle): Promise<Cycle> => {
+export const startNextCycle = async (uid: Id, given: Plan, cycle: Cycle): Promise<Cycle> => {
+  // The plan as saved now, not as the caller last saw it: the cycle review hands in the plan it opened with, and its
+  // "Adjust plan" can change the schedule before Start next cycle (build 22: a workout added to a day was missing
+  // from the new cycle).
+  const plan = (await planRepository.get(uid, given.id).catch(() => null)) ?? given;
   const { cycle: closed } = closeCycle(cycle);
   await cycleRepository.save(uid, closed);
   afterCycleFinished(uid, closed.id, closed.number, summarizeCycle(closed, [], []).completionRate).catch(err => console.warn('buddy activity failed', err));
