@@ -8,7 +8,7 @@ import { findWorkout } from './schedule';
 /** Exercises added to a running session on the spot, outside the plan. */
 
 /** The most recent completed log of an exercise before `session`, for a starting target. */
-const lastLogOf = (exerciseId: Id, history: Session[], session: Session): SessionExercise | null => {
+const lastLogOf = (exerciseId: Id, history: Session[], session: Pick<Session, 'id'>): SessionExercise | null => {
   const completed = history.filter(s => s.status === 'completed' && s.id !== session.id).sort((a, b) => a.startedAt - b.startedAt);
   for (let i = completed.length - 1; i >= 0; i--) {
     const found = completed[i].exercises.find(e => sameExercise(e.exerciseId, exerciseId));
@@ -43,6 +43,36 @@ export const addExerciseTo = (session: Session, exercise: Exercise, plan: Plan |
 };
 
 /**
+ * What a stand-in starts from (see substituteExercise below): its own entry,
+ * with the plan entry's rest and progression, and its sets and rep range
+ * when both are measured the same way; its target from the user's last log
+ * of it. Also used by the workout preview, where a cardio item can be
+ * swapped before it starts (build 22, B22-21).
+ */
+export const replacementTarget = (
+  replacement: Exercise,
+  ex: Pick<SessionExercise, 'measurement' | 'order' | 'target' | 'workoutExerciseId'>,
+  planEntry: WorkoutExercise | undefined,
+  plan: Plan | null,
+  history: Session[],
+  session: Pick<Session, 'id'>,
+  unit: WeightUnit,
+  makeId: () => Id,
+): { entry: WorkoutExercise; target: SetTarget } => {
+  const fresh = newEntry(replacement, ex.order, plan?.goal ?? null, unit);
+  const sameKind = replacement.measurement === ex.measurement;
+  const entry: WorkoutExercise = {
+    ...fresh,
+    id: ex.workoutExerciseId ?? makeId(),
+    restSec: planEntry?.restSec ?? fresh.restSec,
+    progression: planEntry?.progression ?? fresh.progression,
+    ...(sameKind && planEntry ? { sets: planEntry.sets, repRangeMin: planEntry.repRangeMin, repRangeMax: planEntry.repRangeMax } : {}),
+    ...(sameKind && !planEntry ? { sets: ex.target.sets, repRangeMax: ex.target.reps } : {}),
+  };
+  return { entry, target: progressExercise(entry, [], lastLogOf(replacement.id, history, session), unit).target };
+};
+
+/**
  * Replace an exercise for the rest of this session only; the plan is
  * untouched. Sets logged for the old one are dropped. The replacement
  * starts from the user's last log of it when there is one. Without one it
@@ -55,17 +85,7 @@ export const substituteExercise = (session: Session, sessionExerciseId: Id, repl
   const ex = session.exercises.find(e => e.id === sessionExerciseId);
   if (!ex) throw new Error('Unknown session exercise');
   const planEntry = plan ? findWorkout(plan, session.workoutId)?.exercises.find(e => e.id === ex.workoutExerciseId) : undefined;
-  const fresh = newEntry(replacement, ex.order, plan?.goal ?? null, unit);
-  const sameKind = replacement.measurement === ex.measurement;
-  const entry: WorkoutExercise = {
-    ...fresh,
-    id: ex.workoutExerciseId ?? makeId(),
-    restSec: planEntry?.restSec ?? fresh.restSec,
-    progression: planEntry?.progression ?? fresh.progression,
-    ...(sameKind && planEntry ? { sets: planEntry.sets, repRangeMin: planEntry.repRangeMin, repRangeMax: planEntry.repRangeMax } : {}),
-    ...(sameKind && !planEntry ? { sets: ex.target.sets, repRangeMax: ex.target.reps } : {}),
-  };
-  const target = progressExercise(entry, [], lastLogOf(replacement.id, history, session), unit).target;
+  const { entry, target } = replacementTarget(replacement, ex, planEntry, plan, history, session, unit, makeId);
   const warmups = wantsWarmup(entry) ? buildWarmupSets(target, unit, makeId) : [];
   const swapped: SessionExercise = {
     ...ex,

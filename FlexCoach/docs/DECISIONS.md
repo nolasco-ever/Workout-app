@@ -4,6 +4,30 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-01 22:27 · Swap a cardio item from its preview
+
+- **Project:** FlexCoach
+- **Type:** functional and design
+- **Decision:** A cardio item's preview has a quiet "Swap" button between
+  Start workout and Not today, styled like Not today. It opens the same
+  exercise picker a strength swap uses, offering cardio only; the pick (from
+  the list or its detail page) stands in for today, shown with "In place of
+  <planned> for this workout" and its own target from the last time it was
+  done. The workout starts as the swapped exercise and is named after it
+  ("Treadmill Running") in history and on the done screen. The plan and the
+  cycle don't change; the item counts as done for the day. Swap shows only
+  while the workout can be started; swapping back to the planned exercise
+  clears it.
+- **Why:** Tester wanted to switch a planned outdoor run to a treadmill when
+  the weather doesn't allow it (build 22 af-2). Owner: there was no way to
+  swap a cardio exercise; it should work exactly like a strength swap,
+  without touching the plan, from a "Swap" (not "Switch") button on the
+  preview. Placement options were a quiet button under Start (A) or an orange
+  link in the exercise card (B); owner picked A, and to call the workout by
+  the exercise done rather than the plan's name.
+- **Source:** feature work, B22-21.
+- **Decided by:** owner.
+
 ## 2026-12-01 · A cardio workout's page: Duration on top, everything measured below
 
 - **Project:** FlexCoach

@@ -4,7 +4,7 @@ import { SafeAreaView } from '../../../../components/layout/SafeAreaView';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../../../data/auth/AuthProvider';
-import { SetTarget, WorkoutExercise, wantsWarmup } from '../../../../data/models';
+import { Exercise, Session, SetTarget, WorkoutExercise, wantsWarmup } from '../../../../data/models';
 import { findWorkout } from '../../../../data/engine/schedule';
 import { goalFor, targetRepsLabel, targetWeightRange, targetsForCycle, warmupRamp } from '../../../../data/engine/progression';
 import { formatDistance, formatDuration, formatWeight } from '../../../../data/engine/units';
@@ -12,6 +12,10 @@ import { getCatalogExercise } from '../../../../data/catalog/exerciseCatalog';
 import { today } from '../../../../data/engine/dates';
 import { sessionRepository } from '../../../../data/repositories/sessionRepository';
 import { startWorkoutNow } from '../../../../data/services/workoutService';
+import { replacementTarget } from '../../../../data/engine/sessionExtras';
+import { isCardioItem } from '../../../../data/engine/planItems';
+import { newId } from '../../../../data/engine/ids';
+import { subscribeSwap } from '../components/swapChannel';
 import { CustomText } from '../../../../components/text/customText';
 import { Icon } from '../../../../components/icons/Icon';
 import { MuscleMap } from '../../../../components/anatomy/MuscleMap';
@@ -59,12 +63,30 @@ export const WorkoutPreviewScreen = () => {
   const workout = findWorkout(plan, occurrence.workoutId);
   const [targets, setTargets] = useState<Record<string, SetTarget>>({});
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<Session[]>([]);
+  // A cardio item can be swapped for another cardio exercise for today only; the plan stays as it is (build 22, B22-21).
+  const [swapped, setSwapped] = useState<Exercise | null>(null);
+  const swapEntry = workout && isCardioItem(workout) ? workout.exercises[0] ?? null : null;
+
+  useEffect(
+    () =>
+      subscribeSwap((entryId, picked) => {
+        if (!swapEntry || entryId !== swapEntry.id) return;
+        setSwapped(picked.id === swapEntry.exerciseId ? null : picked);
+      }),
+    [swapEntry],
+  );
+  // The title follows the swap: a cardio item is named after its one exercise.
+  useEffect(() => {
+    navigation.setOptions({ title: swapped?.name ?? occurrence.workoutName ?? 'Workout' });
+  }, [navigation, swapped, occurrence.workoutName]);
 
   useEffect(() => {
     if (!uid || !workout) return;
     let cancelled = false;
     sessionRepository.listCompleted(uid).then(history => {
       if (cancelled) return;
+      setHistory(history);
       const next: Record<string, SetTarget> = {};
       for (const [id, p] of targetsForCycle(plan, cycle, history, unit)) next[id] = p.target;
       setTargets(next);
@@ -94,7 +116,17 @@ export const WorkoutPreviewScreen = () => {
     });
   const startLabel = occurrence.date === todayDate ? 'Start workout' : occurrence.date > todayDate ? 'Do this workout today' : 'Do it today';
 
-  const openTutorial = (entry: WorkoutExercise) => navigation.navigate('ExerciseDetailScreen', { exerciseId: entry.exerciseId, knownAs: entry.exerciseName });
+  const openTutorial = (entry: WorkoutExercise) =>
+    navigation.navigate('ExerciseDetailScreen', entry.id === swapEntry?.id && swapped ? { exerciseId: swapped.id } : { exerciseId: entry.exerciseId, knownAs: entry.exerciseName });
+  // The same picker a swap mid-workout opens, offering cardio only.
+  const openSwap = () =>
+    swapEntry &&
+    navigation.navigate('ExercisePickerScreen', { mode: 'swap', sessionExerciseId: swapEntry.id, exerciseId: swapped?.id ?? swapEntry.exerciseId, excludeIds: [swapped?.id ?? swapEntry.exerciseId], kind: 'cardio' });
+  const swappedTarget = (entry: WorkoutExercise, picked: Exercise): SetTarget | null => {
+    const current = targets[entry.id];
+    if (!current) return null;
+    return replacementTarget(picked, { measurement: entry.measurement, order: entry.order, target: current, workoutExerciseId: entry.id }, entry, plan, history, { id: '' }, unit, newId).target;
+  };
 
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -106,8 +138,11 @@ export const WorkoutPreviewScreen = () => {
           {[...workout.exercises]
             .sort((a, b) => a.order - b.order)
             .map((entry, i) => {
-              const ex = getCatalogExercise(entry.exerciseId);
-              const t = targets[entry.id];
+              const stand = entry.id === swapEntry?.id ? swapped : null;
+              const ex = stand ?? getCatalogExercise(entry.exerciseId);
+              const name = stand?.name ?? entry.exerciseName;
+              const t = stand ? swappedTarget(entry, stand) : targets[entry.id];
+              const shown = stand ? { ...entry, measurement: stand.measurement } : entry;
               return (
                 <TouchableOpacity
                   key={entry.id}
@@ -115,18 +150,23 @@ export const WorkoutPreviewScreen = () => {
                   disabled={!ex}
                   activeOpacity={0.7}
                   accessibilityRole="button"
-                  accessibilityLabel={`How to do ${entry.exerciseName}`}
+                  accessibilityLabel={`How to do ${name}`}
                   style={{ flexDirection: 'row', alignItems: 'center', padding: spacing.lg, gap: spacing.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}
                 >
                   {ex && <MuscleMap primary={ex.primaryMuscles} secondary={ex.secondaryMuscles} height={56} views="auto" />}
                   <View style={{ flex: 1 }}>
-                    <CustomText variant="bodyStrong">{entry.exerciseName}</CustomText>
+                    <CustomText variant="bodyStrong">{name}</CustomText>
                     <CustomText variant="caption" color={colors.inkMuted}>
                       {ex?.primaryMuscles.join(', ')}
                     </CustomText>
                     <CustomText variant="label" color={colors.inkMuted} style={{ marginTop: spacing.xs }}>
-                      {t ? describeTarget(entry, t, unit, dist) : entry.measurement === 'distance_time' ? 'Cardio' : `${entry.sets} sets`}
+                      {t ? describeTarget(shown, t, unit, dist) : shown.measurement === 'distance_time' ? 'Cardio' : `${entry.sets} sets`}
                     </CustomText>
+                    {stand && (
+                      <CustomText variant="caption" color={colors.inkMuted} style={{ marginTop: spacing.xs }}>
+                        In place of {entry.exerciseName} for this workout
+                      </CustomText>
+                    )}
                   </View>
                   <Icon icon={generalIcons.info} color={colors.inkMuted} size={22} />
                 </TouchableOpacity>
@@ -149,7 +189,7 @@ export const WorkoutPreviewScreen = () => {
               if (!uid) return;
               setBusy(true);
               try {
-                const { session, cycle: updated } = await startWorkoutNow(uid, plan, cycle, occurrence, profile?.weightUnit ?? 'lb');
+                const { session, cycle: updated } = await startWorkoutNow(uid, plan, cycle, occurrence, profile?.weightUnit ?? 'lb', swapEntry && swapped ? { entryId: swapEntry.id, exercise: swapped } : undefined);
                 // The session takes the preview's place, so back from the workout lands on the Workout home.
                 navigation.replace('SessionScreen', { plan, cycle: updated, session });
               } finally {
@@ -157,6 +197,7 @@ export const WorkoutPreviewScreen = () => {
               }
             }}
           />
+          {swapEntry && <PrimaryButton label="Swap" variant="quiet" disabled={busy} onPress={openSwap} />}
           {canDefer && <PrimaryButton label="Not today" variant="quiet" disabled={busy} onPress={notToday} />}
         </View>
       )}

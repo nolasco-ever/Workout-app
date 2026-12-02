@@ -1,7 +1,7 @@
 import { Session } from '../../data/models';
 import { searchCatalog } from '../../data/catalog/exerciseCatalog';
 import { Workout } from '../../data/models';
-import { addExerciseTo, fillFromWorkout, isQuickSession, newQuickSession, sessionDisplayName, pastExercisesLike, removeExerciseFrom, skipExercise, substituteExercise, unskipExercise, activeExercises } from '../../data/engine/sessionExtras';
+import { addExerciseTo, fillFromWorkout, isQuickSession, newQuickSession, sessionDisplayName, pastExercisesLike, removeExerciseFrom, skipExercise, substituteExercise, replacementTarget, unskipExercise, activeExercises } from '../../data/engine/sessionExtras';
 import { progressExercise } from '../../data/engine/progression';
 import { finishPrompt } from '../../screens/Tabs/Workout/components/finishPrompt';
 
@@ -111,6 +111,21 @@ describe('swapping an exercise mid-session', () => {
     expect(swapped.measurement).toBe('distance_time');
     expect(swapped.sets).toHaveLength(1);
     expect(swapped.sets[0].weightKg).toBeNull();
+  });
+
+  it('gives the preview the same target the swap will start from (B22-21)', () => {
+    const treadmill = searchCatalog({ query: 'treadmill' }).find(e => e.measurement === 'distance_time')!;
+    const run: Session = {
+      ...base, id: 'old-run', status: 'completed', startedAt: 1, finishedAt: 2,
+      exercises: [{ id: 'x', workoutExerciseId: null, exerciseId: treadmill.id, exerciseName: treadmill.name, measurement: 'distance_time', order: 0, notes: null, target: { sets: 1, reps: null, weightKg: null, durationSec: 1500, distanceM: 4000 }, sets: [
+        { id: 's1', setNumber: 1, weightKg: null, reps: null, durationSec: 1500, distanceM: 4000, completed: true, completedAt: 1 },
+      ] }],
+    };
+    const outdoor = { ...base, exercises: [{ ...base.exercises[0], measurement: 'distance_time' as const, target: { sets: 1, reps: null, weightKg: null, durationSec: 1800, distanceM: 5000 } }] };
+    const { target } = replacementTarget(treadmill, outdoor.exercises[0], undefined, null, [run], outdoor, 'lb', makeId);
+    const swapped = substituteExercise(outdoor, 'e1', treadmill, null, [run], 'lb', makeId).exercises[0];
+    expect(target).toEqual(swapped.target);
+    expect(target.distanceM).toBe(4000);
   });
 });
 

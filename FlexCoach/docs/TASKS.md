@@ -62,8 +62,10 @@ of these are fixed or addressed before build 23 is cut.
 - [ ] B22-20 An indicator in the session header once every set is done, so
       there's no need to open the exercise list to check before finishing
       (af-1). **Canvas first.**
-- [ ] B22-21 Switch a planned outdoor run to another kind of running (e.g.
-      treadmill) when the weather doesn't allow it (af-2). Behaviour: ask.
+- [x] B22-21 Switch a planned outdoor run to another kind of running (e.g.
+      treadmill) when the weather doesn't allow it (af-2). A cardio item's
+      preview has Swap: the strength swap's picker, cardio only, for today
+      only; the workout takes the swapped exercise's name.
 - [x] B22-22 This cycle missed Recumbent Bike on the days it shares with
       Treadmill Running (af-3). Bug: Start next cycle from the cycle review
       used the plan as it was when the review opened, so an "Adjust plan"

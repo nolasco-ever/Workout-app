@@ -1,5 +1,6 @@
 import { catalogName } from '../catalog/exerciseCatalog';
 import {
+  Exercise,
   ExerciseKind,
   Cycle,
   CycleSummary,
@@ -13,7 +14,10 @@ import {
   Session,
   UserProfile,
   WeightUnit,
+  Workout,
 } from '../models';
+import { sameExercise } from '../catalog/exerciseIds';
+import { isCardioItem } from '../engine/planItems';
 import { addDays, today } from '../engine/dates';
 import { newId } from '../engine/ids';
 import {
@@ -110,7 +114,7 @@ export const skipDay = async (uid: Id, cycle: Cycle, date: LocalDate, profile: U
  * Start a session for an occurrence. `unit` only affects how suggested and
  * warm-up weights are rounded; everything is stored in kilograms.
  */
-export const startSession = async (uid: Id, plan: Plan, cycle: Cycle, occurrence: Occurrence, unit: WeightUnit = 'lb'): Promise<{ session: Session; cycle: Cycle }> => {
+export const startSession = async (uid: Id, plan: Plan, cycle: Cycle, occurrence: Occurrence, unit: WeightUnit = 'lb', swap?: PreviewSwap): Promise<{ session: Session; cycle: Cycle }> => {
   const workout = findWorkout(plan, occurrence.workoutId);
   if (!workout) throw new Error('Occurrence has no workout');
   // Targets are fixed for the cycle: what the previous cycle earned.
@@ -134,10 +138,29 @@ export const startSession = async (uid: Id, plan: Plan, cycle: Cycle, occurrence
     createdAt: now,
     updatedAt: now,
   };
-  await sessionRepository.save(uid, session);
+  const started = swap ? swapAtStart(session, workout, plan, swap, history, unit) : session;
+  await sessionRepository.save(uid, started);
   const updatedCycle = markOccurrence(cycle, occurrence.id, 'in_progress', session.id);
   await cycleRepository.save(uid, updatedCycle);
-  return { session, cycle: updatedCycle };
+  return { session: started, cycle: updatedCycle };
+};
+
+/** A stand-in picked on the preview for one of the workout's entries (build 22, B22-21). */
+export interface PreviewSwap {
+  entryId: Id;
+  exercise: Exercise;
+}
+
+/**
+ * The swap made on the preview, applied as a swap mid-workout would be. A
+ * cardio item is its one exercise, so it takes the name of the one done
+ * (owner, 2026-12-01). The plan and cycle are untouched.
+ */
+const swapAtStart = (session: Session, workout: Workout, plan: Plan, swap: PreviewSwap, history: Session[], unit: WeightUnit): Session => {
+  const ex = session.exercises.find(e => e.workoutExerciseId === swap.entryId);
+  if (!ex || sameExercise(ex.exerciseId, swap.exercise.id)) return session;
+  const next = substituteInSession(session, ex.id, swap.exercise, plan, history, unit, newId);
+  return isCardioItem(workout) ? { ...next, workoutName: swap.exercise.name } : next;
 };
 
 /**
@@ -200,7 +223,7 @@ export const beginMissedPrompt = async (uid: Id, cycle: Cycle, todayDate: LocalD
  * cascading anything in its way. Today's just starts. A skipped one is
  * scheduled again on today, nothing else moving (build 22 feedback).
  */
-export const startWorkoutNow = async (uid: Id, plan: Plan, cycle: Cycle, occurrence: Occurrence, unit: WeightUnit = 'lb'): Promise<{ session: Session; cycle: Cycle }> => {
+export const startWorkoutNow = async (uid: Id, plan: Plan, cycle: Cycle, occurrence: Occurrence, unit: WeightUnit = 'lb', swap?: PreviewSwap): Promise<{ session: Session; cycle: Cycle }> => {
   const todayDate = today();
   let current = cycle;
   if (occurrence.status === 'skipped') {
@@ -214,7 +237,7 @@ export const startWorkoutNow = async (uid: Id, plan: Plan, cycle: Cycle, occurre
   }
   const moved = current.occurrences.find(o => o.id === occurrence.id);
   if (!moved || moved.status !== 'scheduled') throw new Error('Workout could not be scheduled for today');
-  return startSession(uid, plan, current, moved, unit);
+  return startSession(uid, plan, current, moved, unit, swap);
 };
 
 export const logSet = (uid: Id, session: Session, sessionExerciseId: Id, set: LoggedSet): Promise<Session> =>
@@ -255,7 +278,7 @@ export const addWarmupSetTo = (session: Session, sessionExerciseId: Id, unit: We
 
 
 export { addExerciseTo, removeExerciseFrom, isQuickSession, skipExercise, substituteExercise, unskipExercise } from '../engine/sessionExtras';
-import { buildWorkoutExercises, fillFromWorkout, newQuickSession } from '../engine/sessionExtras';
+import { buildWorkoutExercises, fillFromWorkout, newQuickSession, substituteExercise as substituteInSession } from '../engine/sessionExtras';
 
 export const saveExercises = (uid: Id, session: Session): Promise<Session> => sessionRepository.saveExercises(uid, session);
 
