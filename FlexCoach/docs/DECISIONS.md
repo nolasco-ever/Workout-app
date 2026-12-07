@@ -4,6 +4,28 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-07 18:48 · Health import: confirmed by hand, iPhone first, build 24
+
+- **Project:** FlexCoach
+- **Type:** functional
+- **Decision:** Health import (B22-19) moves to build 24; build 23 ships
+  without it. When it's built: only cardio workouts are imported, and
+  FlexCoach's own Watch workouts are skipped so nothing counts twice. Every
+  import is confirmed by hand, never automatic. An imported workout marks
+  that day's planned cardio item done only when it's the same kind;
+  otherwise it's an extra workout. iPhone (Apple Health) only for now;
+  Android (Health Connect) is noted for later. It gets a design session on
+  the canvas before any code.
+- **Why:** Tester asked to bring in what a Matrix machine tap saves to Apple
+  Fitness (build 22 fb-13); iPhone GymKit has no third-party API, so Health
+  is the way in. Claude proposed the flow and suggested moving it out of
+  build 23, given a new screen, a new permission and native code that can
+  only be tested on a phone. Owner: push to build 24; "always confirm each
+  one manually"; "only mark the planned cardio workout done if it matches";
+  "keep it to iphone only, but make a note to add it later on".
+- **Source:** feature work, B22-19.
+- **Decided by:** owner.
+
 ## 2026-12-07 18:26 · Route maps take Strava's cues, with an orange line
 
 - **Project:** FlexCoach

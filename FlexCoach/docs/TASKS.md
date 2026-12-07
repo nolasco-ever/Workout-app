@@ -56,7 +56,13 @@ Design (canvas first)
 Research
 - [ ] B22-19 Matrix machine tap (GymKit) (fb-13): no third-party API on
       iPhone; read the Fitness workout from Apple Health instead. Health import
-      is now v1 (owner, 2026-11-25), see v1 #10.
+      is now v1 (owner, 2026-11-25), see v1 #10. **Build 24, not 23** (owner,
+      2026-12-07). Agreed so far: cardio only, FlexCoach's own Watch workouts
+      skipped; each import confirmed by hand (a Workout tab card, then a sheet
+      to tick them); an import marks a planned cardio item done only when it
+      matches its kind; iPhone only for now. Design session on the canvas
+      first (the card, the sheet, the imported workout's page), whenever it's
+      picked up.
 
 Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
 of these are fixed or addressed before build 23 is cut.
@@ -234,6 +240,8 @@ Design (canvas first)
 ## v2: first updates after release
 
 - Wear OS companion app.
+- Health import on Android through Health Connect, the same as the iPhone's
+  Apple Health import (B22-19; owner 2026-12-07: iPhone only in v1).
 - Monthly achievements (build 19 fb-5).
 1. Custom exercises (the data model supports `users/{uid}/customExercises`).
 2. Home-screen widgets: today's workout, streak and week, next workout, buddy
