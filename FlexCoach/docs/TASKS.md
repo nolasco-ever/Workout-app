@@ -49,8 +49,9 @@ Design (canvas first)
 - [x] B22-16 Past streaks lined on the calendar, unlike the current one (fb-6).
 - [x] B22-17 Cardio detail shows all collected data: calories, avg pace, heart
       rate (fb-14).
-- [ ] B22-18 Route map: clear start and finish markers, cues from Strava
-      (fb-16, fb-17).
+- [x] B22-18 Route map: clear start and finish markers, cues from Strava
+      (fb-16, fb-17). Option C: orange line over an outline, arrows, green
+      start dot, chequered finish flag (beside the start on a loop).
 
 Research
 - [ ] B22-19 Matrix machine tap (GymKit) (fb-13): no third-party API on

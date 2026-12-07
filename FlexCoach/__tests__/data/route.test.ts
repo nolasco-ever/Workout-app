@@ -1,4 +1,4 @@
-import { appendPoints, decodeRoute, encodeRoute, metersBetween, parseWatchPoints, routeMeters, routeToSave, RoutePoint, sharedRouteLine, simplifyRoute, trimRouteEnds } from '../../data/engine/route';
+import { appendPoints, endsTogether, routeArrows, decodeRoute, encodeRoute, metersBetween, parseWatchPoints, routeMeters, routeToSave, RoutePoint, sharedRouteLine, simplifyRoute, trimRouteEnds } from '../../data/engine/route';
 import { parseWatchRoute } from '../../data/liveActivity/watchRoute';
 
 const p = (lat: number, lon: number, t = 0, acc = 5): RoutePoint => ({ lat, lon, t, acc });
@@ -66,5 +66,32 @@ describe('what buddies see of a route (v1 #10.9)', () => {
     expect(trimRouteEnds(run.slice(0, 30))).toEqual([]);
     expect(sharedRouteLine(encodeRoute(run.slice(0, 30)))).toBeNull();
     expect(typeof sharedRouteLine(encodeRoute(run))).toBe('string');
+  });
+});
+
+describe('route map markers (build 22, B22-18)', () => {
+  // About 1.1 km due north, then the same back east: 0.01 degrees of latitude is ~1.1 km.
+  const north = [{ lat: 40, lon: -74 }, { lat: 40.01, lon: -74 }];
+  it('spreads about eight arrows along a route, pointing the way it was run', () => {
+    const arrows = routeArrows(north);
+    expect(arrows).toHaveLength(8);
+    expect(arrows.every(a => Math.abs(a.bearing) < 0.5 || Math.abs(a.bearing - 360) < 0.5)).toBe(true);
+    expect(arrows[0].lat).toBeGreaterThan(40);
+    expect(arrows[7].lat).toBeLessThan(40.01);
+  });
+  it('points east along an eastward leg', () => {
+    const arrows = routeArrows([{ lat: 40, lon: -74 }, { lat: 40, lon: -73.98 }]);
+    expect(arrows.every(a => Math.abs(a.bearing - 90) < 0.5)).toBe(true);
+  });
+  it('keeps arrows at least 80 m apart on a short route', () => {
+    const short = [{ lat: 40, lon: -74 }, { lat: 40.002, lon: -74 }]; // ~222 m
+    expect(routeArrows(short)).toHaveLength(3);
+  });
+  it('draws none without a line', () => {
+    expect(routeArrows([{ lat: 40, lon: -74 }])).toEqual([]);
+  });
+  it('knows a run that finished back at its start', () => {
+    expect(endsTogether([{ lat: 40, lon: -74 }, { lat: 40.005, lon: -74 }, { lat: 40.0001, lon: -74 }])).toBe(true);
+    expect(endsTogether(north)).toBe(false);
   });
 });

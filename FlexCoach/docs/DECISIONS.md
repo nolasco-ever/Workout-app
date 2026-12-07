@@ -4,6 +4,29 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-07 18:26 · Route maps take Strava's cues, with an orange line
+
+- **Project:** FlexCoach
+- **Type:** design
+- **Decision:** Every route map (live run, cardio done, the workout's page,
+  history and a buddy's workout) draws the route in the accent orange over a
+  dark outline (white in light mode), with small white arrows along it (about
+  eight, at least 80 m apart) showing the way it was run. The start is a
+  green dot with a white ring; the finish is a chequered flag with a white
+  ring. When the run ends within 20 m of its start, the flag sits just to one
+  side so both show. During a run there's no flag or arrows: the start dot
+  and a "you are here" dot with a soft halo.
+- **Why:** Testers: "It's hard to tell where the start and end points are on
+  this map" (build 22 fb-16) and "Get some cues from Strava app. Looks better
+  on there" (fb-17); the two dots were the same shape and sat on top of each
+  other on a loop. Canvas options A (dot, flag, arrows, outline, neutral
+  line), B (Start and Finish tags), C (A with an orange line). Owner picked C:
+  "it's how strava does it, but also adds that orange accent color of our
+  app". This brings the accent back to the route, which colour A
+  (2026-11-25) had made neutral.
+- **Source:** feature work, B22-18.
+- **Decided by:** owner.
+
 ## 2026-12-07 18:19 · Finish turns green once every set is logged
 
 - **Project:** FlexCoach

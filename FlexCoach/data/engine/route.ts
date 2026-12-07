@@ -176,3 +176,49 @@ export const sharedRouteLine = (line: string): string | null => {
   const middle = trimRouteEnds(decodeRoute(line));
   return middle.length >= 2 ? encodeRoute(middle) : null;
 };
+
+/** An arrow along a drawn route: where it sits and which way it points, in degrees clockwise from north. */
+export interface RouteArrow {
+  lat: number;
+  lon: number;
+  bearing: number;
+}
+
+/** How many arrows a route gets, and how close together they may come. */
+export const ROUTE_ARROWS = 8;
+export const ROUTE_ARROW_MIN_SPACING_M = 80;
+/** Start and finish closer than this are drawn side by side, so both show. */
+export const ROUTE_ENDS_TOGETHER_M = 20;
+
+/**
+ * Arrows along the line saying which way it was run (build 22, B22-18, after
+ * Strava): about eight, spread evenly, half a gap in from the start; a short
+ * route gets fewer, never closer than 80 m. The bearing is the one on a
+ * north-up map, which is how the route map is always drawn.
+ */
+export const routeArrows = (points: Pick<RoutePoint, 'lat' | 'lon'>[], count = ROUTE_ARROWS, minSpacingM = ROUTE_ARROW_MIN_SPACING_M): RouteArrow[] => {
+  const total = routeMeters(points);
+  if (points.length < 2 || total <= 0) return [];
+  const spacing = Math.max(total / count, minSpacingM);
+  const arrows: RouteArrow[] = [];
+  let next = spacing / 2;
+  let walked = 0;
+  for (let i = 1; i < points.length && next < total; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const seg = metersBetween(a, b);
+    while (seg > 0 && next <= walked + seg) {
+      const t = (next - walked) / seg;
+      const lat = a.lat + (b.lat - a.lat) * t;
+      const bearing = (Math.atan2((b.lon - a.lon) * Math.cos(rad(lat)), b.lat - a.lat) * 180) / Math.PI;
+      arrows.push({ lat, lon: a.lon + (b.lon - a.lon) * t, bearing: (bearing + 360) % 360 });
+      next += spacing;
+    }
+    walked += seg;
+  }
+  return arrows;
+};
+
+/** Whether the route finished back where it started, near enough that the two markers would cover each other. */
+export const endsTogether = (points: Pick<RoutePoint, 'lat' | 'lon'>[], withinM = ROUTE_ENDS_TOGETHER_M): boolean =>
+  points.length > 1 && metersBetween(points[0], points[points.length - 1]) < withinM;

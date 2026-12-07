@@ -20,6 +20,7 @@ export interface ColorTokens {
   /**
    * The one action color: buttons, links, the streak and new-record moments only
    * (owner, 2026-11-25, B22-13 colour A "Spark"). Data and selection are neutral.
+   * Also the route line on a map, as Strava draws it (owner, 2026-12-07, B22-18).
    */
   accent: string;
   /** Text on top of the accent. */
@@ -53,6 +54,12 @@ export interface ColorTokens {
   tabBarGlass: string | null;
   /** Android's solid tab bar. */
   tabBarGround: string;
+  /** The outline under a route line, so it stands off the map. */
+  routeCasing: string;
+  /** The ring round the route's start and finish markers, and the light squares of the finish flag. */
+  markerRing: string;
+  /** The dark squares of the finish flag. */
+  flagDark: string;
   /** Overlay behind modals. */
   scrim: string;
   transparent: string;
@@ -85,6 +92,9 @@ export const ironLight: ColorTokens = {
   infoTint: '#DFEAFA',
   tabBarGlass: null,
   tabBarGround: '#F4F3F1',
+  routeCasing: '#FFFFFF',
+  markerRing: '#FFFFFF',
+  flagDark: '#141517',
   scrim: 'rgba(26, 26, 28, 0.45)',
   transparent: 'rgba(0, 0, 0, 0)',
 };
@@ -116,6 +126,9 @@ export const ironDark: ColorTokens = {
   infoTint: '#1B2A40',
   tabBarGlass: 'rgba(6, 6, 8, 0.45)',
   tabBarGround: '#0D0E10',
+  routeCasing: '#141517',
+  markerRing: '#FFFFFF',
+  flagDark: '#141517',
   scrim: 'rgba(0, 0, 0, 0.6)',
   transparent: 'rgba(0, 0, 0, 0)',
 };
