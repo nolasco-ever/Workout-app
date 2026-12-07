@@ -262,7 +262,9 @@ final class WatchSession: NSObject, ObservableObject {
     if next.phase == .done {
       Task { await WorkoutManager.shared.finish() }
     } else {
-      Task { await WorkoutManager.shared.start(sessionId: payload["sessionId"] as? String) }
+      let cardioOnly = exercises.count == 1 && exercises[0].cardio ? next.cardioActivity : nil
+      let configuration = cardioOnly.map { WorkoutManager.cardioConfiguration($0, outdoor: next.cardioOutdoor == true) }
+      Task { await WorkoutManager.shared.start(sessionId: payload["sessionId"] as? String, configuration: configuration) }
     }
     show(next)
   }

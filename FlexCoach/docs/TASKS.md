@@ -76,6 +76,15 @@ of these are fixed or addressed before build 23 is cut.
       workout (af-4). Bug: its target had no weight, and that empty target
       carried over instead of the sets actually lifted.
 
+Additional feedback (2026-12-07; `build_22/additional_feedback_02/`). Before
+build 23.
+- [x] B22-24 A cardio workout with the Watch left short "Traditional Strength
+      Training" workouts (0:00 to 0:39) in Apple Fitness (af2-1). Bug: the
+      Watch's Health workout always started as strength, with the cardio as an
+      activity inside it. A workout that is one cardio entry is now that
+      activity in Health, paused until Start and while paused, so Health's
+      time matches Duration.
+
 ## Build 21 tester feedback (2026-11-14)
 
 Exports in `~/Documents/FlexCoach_Feedback/build_21/` (`testflight_feedback`,

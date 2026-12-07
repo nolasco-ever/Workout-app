@@ -46,6 +46,9 @@ final class WorkoutManager: NSObject, ObservableObject {
     let startMeters: Double
   }
   private var segment: Segment?
+  /// The workout is one cardio entry and Health records it as that activity (build 22 af2-1): no activities inside
+  /// it; the workout is paused until the clock starts and whenever it's paused, so Health's time is the entry's.
+  private var single = false
   /// Distance from the entry's earlier stretches (before a Pause), by set id.
   private var carried: [String: Double] = [:]
   /// When the running entry's numbers last went to the phone (v1 #10.6); a few seconds apart is plenty.
@@ -80,6 +83,7 @@ final class WorkoutManager: NSObject, ObservableObject {
       c.locationType = .indoor
       return c
     }()
+    single = config.activityType != .traditionalStrengthTraining
     do {
       let session = try HKWorkoutSession(healthStore: health, configuration: config)
       let builder = session.associatedWorkoutBuilder()
@@ -156,6 +160,15 @@ final class WorkoutManager: NSObject, ObservableObject {
     segment = nil
     carried = [:]
     cardioMeters = nil
+    single = false
+  }
+
+  /// The configuration for a workout that is one cardio entry, from the state's cardio kind.
+  static func cardioConfiguration(_ activity: String, outdoor: Bool) -> HKWorkoutConfiguration {
+    let config = HKWorkoutConfiguration()
+    config.activityType = activityType(activity)
+    config.locationType = outdoor ? .outdoor : .indoor
+    return config
   }
 
   // MARK: Cardio (step 3)
@@ -194,7 +207,11 @@ final class WorkoutManager: NSObject, ObservableObject {
     }
     let type: HKQuantityType? = measures ? (config.activityType == .cycling ? cyclingType : walkRunType) : nil
     if let type { builder.dataSource?.enableCollection(for: type, predicate: nil) }
-    session.beginNewActivity(configuration: config, date: Date(), metadata: nil)
+    if single {
+      session.resume()
+    } else {
+      session.beginNewActivity(configuration: config, date: Date(), metadata: nil)
+    }
     segment = Segment(setId: setId, distanceType: type, startMeters: meters(type))
     cardioMeters = type == nil ? nil : carried[setId] ?? 0
   }
@@ -202,7 +219,11 @@ final class WorkoutManager: NSObject, ObservableObject {
   private func endSegment() {
     guard let segment else { return }
     self.segment = nil
-    session?.endCurrentActivity(on: Date())
+    if single {
+      session?.pause()
+    } else {
+      session?.endCurrentActivity(on: Date())
+    }
     location.stopUpdatingLocation()
     // The entry's whole route so far, queued so the phone gets it even if it isn't listening now.
     if let points = route[segment.setId], points.count >= 2 {
@@ -244,7 +265,8 @@ final class WorkoutManager: NSObject, ObservableObject {
     routeUnsent.append(contentsOf: good)
   }
 
-  private static func activityType(_ name: String) -> HKWorkoutActivityType {
+  /// The same list as the phone's (WatchBridge.activityType).
+  static func activityType(_ name: String) -> HKWorkoutActivityType {
     switch name {
     case "running": return .running
     case "walking": return .walking
@@ -261,7 +283,13 @@ final class WorkoutManager: NSObject, ObservableObject {
 }
 
 extension WorkoutManager: HKWorkoutSessionDelegate {
-  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
+  /// A single cardio entry's workout waits, paused, for the clock: the time before Start isn't the run's.
+  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+    guard toState == .running else { return }
+    Task { @MainActor in
+      if self.single, self.segment == nil, self.session === workoutSession { workoutSession.pause() }
+    }
+  }
 
   nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
     Task { @MainActor in self.reset() }

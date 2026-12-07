@@ -126,7 +126,7 @@ static NSDictionary *_Nullable stateFromJSON(NSString *json)
   if (!state) return @NO;
   // The Watch mirrors the workout whether or not Live Activities are allowed.
   [WatchBridge.shared sendWithWorkoutName:workoutName sessionId:sessionId state:state];
-  [WatchBridge.shared startWatchWorkout];
+  [WatchBridge.shared startWatchWorkoutWithState:state];
   __block BOOL started = NO;
   dispatch_sync(dispatch_get_main_queue(), ^{
     started = [WorkoutActivityController.shared startWithWorkoutName:workoutName sessionId:sessionId state:state];

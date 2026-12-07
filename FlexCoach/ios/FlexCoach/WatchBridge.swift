@@ -70,15 +70,39 @@ import WatchConnectivity
   }
 
   /// A workout starting on the phone starts the Watch's Health workout too, opening the Watch app if it is closed,
-  /// so heart rate and calories are tracked and the Watch stays awake on the wrist (v1 #6, step 2).
-  @objc public func startWatchWorkout() {
+  /// so heart rate and calories are tracked and the Watch stays awake on the wrist (v1 #6, step 2). A workout that is
+  /// one cardio entry is that activity in Health (an outdoor run, the elliptical), not strength training with the
+  /// cardio inside it, which Fitness listed as short "Traditional Strength Training" workouts (build 22 af2-1).
+  @objc public func startWatchWorkout(state: [String: Any]?) {
     guard HKHealthStore.isHealthDataAvailable(), WCSession.isSupported() else { return }
     let session = WCSession.default
     guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
     let configuration = HKWorkoutConfiguration()
-    configuration.activityType = .traditionalStrengthTraining
-    configuration.locationType = .indoor
+    let exercises = state?["exercises"] as? [[String: Any]] ?? []
+    if exercises.count == 1, exercises[0]["cardio"] as? Bool == true, let activity = state?["cardioActivity"] as? String {
+      configuration.activityType = Self.activityType(activity)
+      configuration.locationType = state?["cardioOutdoor"] as? Bool == true ? .outdoor : .indoor
+    } else {
+      configuration.activityType = .traditionalStrengthTraining
+      configuration.locationType = .indoor
+    }
     health.startWatchApp(with: configuration) { _, _ in }
+  }
+
+  /// The cardio kinds the app knows (data/liveActivity/cardioKind.ts), as Health's; the Watch has the same list.
+  static func activityType(_ name: String) -> HKWorkoutActivityType {
+    switch name {
+    case "running": return .running
+    case "walking": return .walking
+    case "cycling": return .cycling
+    case "elliptical": return .elliptical
+    case "stairClimbing": return .stairClimbing
+    case "rowing": return .rowing
+    case "crossCountrySkiing": return .crossCountrySkiing
+    case "handCycling": return .handCycling
+    case "jumpRope": return .jumpRope
+    default: return .mixedCardio
+    }
   }
 
   /// What the Watch shows with no workout running, as JavaScript builds it (data/liveActivity/watchHome.ts). It goes
