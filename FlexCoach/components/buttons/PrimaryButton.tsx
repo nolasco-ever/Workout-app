@@ -11,8 +11,8 @@ interface Props {
   /** Which side of the label the icon sits on. Trailing suits "next" actions. */
   iconPosition?: 'leading' | 'trailing';
   variant?: 'filled' | 'outline' | 'quiet';
-  /** Destructive swaps the accent for the error color. */
-  tone?: 'accent' | 'destructive';
+  /** Destructive swaps the accent for the error color; success for the green, when there's nothing left but to finish. */
+  tone?: 'accent' | 'destructive' | 'success';
   disabled?: boolean;
   busy?: boolean;
 }
@@ -21,7 +21,7 @@ interface Props {
 export const PrimaryButton = ({ label, onPress, icon, iconPosition = 'leading', variant = 'filled', tone = 'accent', disabled = false, busy = false }: Props) => {
   const { colors, radius, spacing } = useTheme();
   const filled = variant === 'filled';
-  const accent = tone === 'destructive' ? colors.error : colors.accent;
+  const accent = tone === 'destructive' ? colors.error : tone === 'success' ? colors.success : colors.accent;
   const fg = filled ? colors.onAccent : variant === 'outline' ? accent : colors.ink;
   return (
     <TouchableOpacity

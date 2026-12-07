@@ -59,9 +59,10 @@ Research
 
 Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
 of these are fixed or addressed before build 23 is cut.
-- [ ] B22-20 An indicator in the session header once every set is done, so
+- [x] B22-20 An indicator in the session header once every set is done, so
       there's no need to open the exercise list to check before finishing
-      (af-1). **Canvas first.**
+      (af-1). Owner: no header pill; the footer becomes a green Finish
+      workout once every set is logged, wherever you are in the list.
 - [x] B22-21 Switch a planned outdoor run to another kind of running (e.g.
       treadmill) when the weather doesn't allow it (af-2). A cardio item's
       preview has Swap: the strength swap's picker, cardio only, for today

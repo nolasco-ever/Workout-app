@@ -4,6 +4,24 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-07 18:19 · Finish turns green once every set is logged
+
+- **Project:** FlexCoach
+- **Type:** design
+- **Decision:** When every set of every exercise in the workout is logged, in
+  whatever order they were done, the footer's "Next exercise" becomes a green
+  "Finish workout" button, wherever you are in the list. The Finish button
+  that already shows on the last exercise turns green too, and so does the
+  one under the list on a wide window. Skipped exercises don't count as
+  left to do. The header and the rest timer are unchanged.
+- **Why:** Tester wanted to see that everything is done without opening the
+  exercise list (build 22 af-1). Claude drew a "Workout complete" pill in the
+  rest timer's place on the canvas (boards "All sets done"); the owner chose
+  something simpler: "we just change the footer 'next exercise' button to a
+  green finish button ... when all sets of every exercise have been logged".
+- **Source:** feature work, B22-20.
+- **Decided by:** owner.
+
 ## 2026-12-01 22:27 · Swap a cardio item from its preview
 
 - **Project:** FlexCoach

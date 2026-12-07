@@ -1014,8 +1014,9 @@ export const SessionScreen = () => {
               <Icon icon={directionIcons.angleLeft} color={colors.ink} size={24} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              {isLast ? (
-                <PrimaryButton label="Finish workout" icon={generalIcons.check} busy={finishing} onPress={finish} />
+              {/* Every set in, in whatever order: Finish turns green wherever you are in the list (build 22, B22-20). */}
+              {isLast || allComplete ? (
+                <PrimaryButton label="Finish workout" icon={generalIcons.check} tone={allComplete ? 'success' : 'accent'} busy={finishing} onPress={finish} />
               ) : (
                 <PrimaryButton label="Next exercise" icon={directionIcons.angleRight} iconPosition="trailing" onPress={() => goTo(nextIndex)} />
               )}
@@ -1241,7 +1242,7 @@ export const SessionScreen = () => {
         {/* No footer beside the list: a tap on the list moves between exercises. Finish shows once every set is in. */}
         {wide && allComplete && (
           <View style={{ padding: spacing.lg, paddingBottom: spacing.lg + insets.bottom, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.ground }}>
-            <PrimaryButton label="Finish workout" icon={generalIcons.check} busy={finishing} onPress={finish} />
+            <PrimaryButton label="Finish workout" icon={generalIcons.check} tone="success" busy={finishing} onPress={finish} />
           </View>
         )}
         </View>
