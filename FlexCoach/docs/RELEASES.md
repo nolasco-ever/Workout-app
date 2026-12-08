@@ -3,6 +3,29 @@
 Newest build first. **Store notes** is the tester-facing text, identical for
 TestFlight and Google Play (under 500 characters). **Details** is for us.
 
+## Build 23 (2026-12-07)
+
+### Store notes
+
+Build 23
+
+• Swipe to skip an exercise mid-workout; swipe again to bring it back
+• Swap a planned cardio for another kind, for today only
+• Finish turns green once every set is logged
+• Cleaner set table; Workout done shows muscles worked and each exercise
+• Route maps mark start and finish, with arrows for direction
+• Cardio workouts show everything measured
+• Past streaks on the calendar
+• Fixed: Watch cardio saved as strength in Fitness
+
+### Details
+
+- Commits 01505d8..HEAD: build 22 feedback B22-1 to B22-18 and B22-20 to B22-24 (B22-11 kept as is; B22-19 Health import moved to build 24). Colour A (orange only for actions, the streak, new records and now route lines); darker glass tab bar in dark mode; the workout preview over the tabs with Not today; skipped workouts can still be done; quick workouts count as today's; progression hit and miss rules; Log weight on any day; skip and unskip an exercise; the set table; Workout done with muscles worked and exercises; past streaks; the cardio workout page; Swap on a cardio item's preview; green Finish when every set is in; Strava-style route maps; fixes for the next cycle missing an exercise added from Adjust plan (B22-22), missing pre-filled numbers after a quick workout (B22-23) and the Watch saving cardio as strength in Health (B22-24).
+- Native: @react-native-community/datetimepicker 9.3 (Log weight). Watch: a one-cardio workout starts as that activity in Health, paused until Start and while paused; the phone's Watch start passes the workout's state. No new permissions. No Firestore rules change.
+- What to test: skip and unskip exercises (swipe, Next and Back stepping over them, Finish with some skipped); the set table while logging and when editing a finished workout; Workout done and a finished workout's page (muscles, exercises, record trophies); a cardio workout's page; Swap on a cardio item's preview (from the list and the detail page; History shows the swapped name); doing the last exercise first and seeing Finish turn green; route maps on the live run, done, History and a buddy's workout (a loop that ends at its start); a cardio workout with the Watch, then check Apple Fitness shows the activity with the same duration; the Streaks calendar; Log weight on a past day; Adjust plan at a cycle review then Start next cycle; dark-mode tab bar on iOS 26.
+- Known: `__tests__/App.test.tsx` (the template render test) fails to load React Navigation's ESM build under Jest; long-standing, not a product bug. The 352 logic tests pass.
+- Not yet proven on hardware: the date picker, swipe feel, the Watch Health change, the route map markers (custom markers drawing on first load), the dark tab bar tint. The tester's current cycle stays without Recumbent Bike until it ends (B22-22). Workouts the old Watch saved as strength stay in Health until deleted there.
+
 ## Build 22 (2026-11-14)
 
 ### Store notes
