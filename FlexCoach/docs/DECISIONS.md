@@ -4,6 +4,33 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-11 10:28 · "How to" moves from the workout's rows to the exercise screen
+
+- **Project:** FlexCoach
+- **Type:** design
+- **Decision:** The "i" (how to do it) button comes off each row of the
+  edit-workout list and sits next to the exercise's name on its targets
+  screen (sets, rep range, starting point). On the wide plan workspace,
+  where the column header carries the name, it sits beside the muscles line.
+- **Why:** Each row carried i, Swap, Remove and the drag grip, so names were
+  cut off ("Barbell Bench…"). The owner specified the new spot.
+- **Source:** build 23 feedback, B23-1 (fb-1).
+- **Decided by:** owner.
+
+## 2026-12-11 10:28 · Restore the Dec 9 workouts in the owner's data, and heal lost ones in the app
+
+- **Project:** FlexCoach
+- **Type:** functional
+- **Decision:** Claude read the owner's Firestore data to confirm B23-3,
+  then marked the two Dec 9 cardio items done on Dec 9 by hand (one-time
+  write). The app now also marks a finished session's item done again
+  whenever a save has lost it.
+- **Why:** The cycle had been overwritten on Dec 10 by the missed-workout
+  check on a phone holding a copy from before the workouts; the sessions
+  themselves were intact. The owner OK'd both the read and the write.
+- **Source:** build 23 feedback, B23-3 (fb-3, fb-5).
+- **Decided by:** owner.
+
 ## 2026-12-07 18:48 · Health import: confirmed by hand, iPhone first, build 24
 
 - **Project:** FlexCoach

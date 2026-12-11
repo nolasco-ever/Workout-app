@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, TouchableOpacity, View } from 'react-native';
 import { KeyboardAvoiding } from '../../../../components/layout/KeyboardAvoiding';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,6 +15,8 @@ import { SwitchRow } from '../../../../components/inputs/SwitchRow';
 import { DurationField } from '../../../../components/inputs/DurationInput';
 import { PrimaryButton } from '../../../../components/buttons/PrimaryButton';
 import { MuscleMap } from '../../../../components/anatomy/MuscleMap';
+import { Icon } from '../../../../components/icons/Icon';
+import { generalIcons } from '../../../../components/icons/icon-library';
 import { useTheme } from '../../../../theme';
 import { StepRoot } from '../StepRoot';
 import { PlansStackParams } from '../../routes';
@@ -70,8 +72,20 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             {catalog && <MuscleMap primary={catalog.primaryMuscles} secondary={catalog.secondaryMuscles} height={80} views="auto" />}
             <View style={{ flex: 1 }}>
-              {!embedded && <CustomText variant="title">{entry.exerciseName}</CustomText>}
-              <CustomText variant="caption" color={colors.inkMuted}>{catalog?.primaryMuscles.join(', ')}</CustomText>
+              {/* How to do it sits next to the name, not on the workout's rows, which were too crowded (build 23 feedback). */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                {embedded ? (
+                  <CustomText variant="caption" color={colors.inkMuted} style={{ flexShrink: 1 }}>{catalog?.primaryMuscles.join(', ')}</CustomText>
+                ) : (
+                  <CustomText variant="title" style={{ flexShrink: 1 }}>{entry.exerciseName}</CustomText>
+                )}
+                {catalog && (
+                  <TouchableOpacity onPress={() => navigation.navigate('ExerciseDetailScreen', { exerciseId: entry.exerciseId, knownAs: entry.exerciseName })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`How to do ${entry.exerciseName}`} style={{ padding: spacing.xs }}>
+                    <Icon icon={generalIcons.info} size={22} color={colors.inkMuted} />
+                  </TouchableOpacity>
+                )}
+              </View>
+              {!embedded && <CustomText variant="caption" color={colors.inkMuted}>{catalog?.primaryMuscles.join(', ')}</CustomText>}
             </View>
           </View>
 

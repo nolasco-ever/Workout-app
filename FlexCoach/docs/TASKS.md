@@ -15,7 +15,7 @@ Exports in `~/Documents/FlexCoach_Feedback/build_23/` (`testflight_feedback`,
 `-2` … `-5`; "fb-N" below). Same standing approval as build 22.
 
 Bugs
-- [ ] B23-3 Cardio done early on a rest day (Dec 9, on the Duo) still shows
+- [x] B23-3 Cardio done early on a rest day (Dec 9, on the Duo) still shows
       as scheduled for the next day on both phones, and the morning
       notification lists it (fb-3, fb-5). Cause: every cycle change rewrote
       the whole cycle from the copy the phone held, so a stale copy could
@@ -23,7 +23,7 @@ Bugs
       now, and finished sessions put lost completions back.
 
 Small changes
-- [ ] B23-1 Edit-workout rows are crowded: move the "i" off the row to the
+- [x] B23-1 Edit-workout rows are crowded: move the "i" off the row to the
       exercise's targets screen, next to its name (fb-1).
 
 Design first (canvas)
