@@ -1,4 +1,4 @@
-import { closeCycle, generateCycle, rebuildCycle, nextCycleStart, getOverdueOccurrences, moveDayToDate, moveOccurrenceToDate, resolveMissed, nextCycleNumber, nextCycleNumberAfter, pushDay, getOccurrencesForDate, focusOccurrence, cycleDayPosition, renumberCycles, skipOccurrence, unskipOccurrence, markOccurrence } from '../../data/engine/schedule';
+import { closeCycle, generateCycle, rebuildCycle, nextCycleStart, getOverdueOccurrences, moveDayToDate, moveOccurrenceToDate, resolveMissed, nextCycleNumber, nextCycleNumberAfter, pushDay, getOccurrencesForDate, focusOccurrence, cycleDayPosition, renumberCycles, skipOccurrence, unskipOccurrence, markOccurrence, restoreLostCompletions } from '../../data/engine/schedule';
 import { summarizeCycle } from '../../data/engine/stats';
 import { addDays } from '../../data/engine/dates';
 import { Plan } from '../../data/models';
@@ -457,5 +457,49 @@ describe('unskipOccurrence', () => {
   it('leaves a workout that was not skipped as it is', () => {
     const cycle = generateCycle(rotationPlan(), 'user-1', 1, '2026-09-21');
     expect(unskipOccurrence(cycle, cycle.occurrences[0].id, '2026-09-23')).toBe(cycle);
+  });
+});
+
+describe('restoreLostCompletions', () => {
+  // Rotation 09-21 push, 09-22 pull, 09-23 legs, 09-24 rest.
+  const finished = (cycleId: string, occurrenceId: string, date: string, id = 'sess-1') => ({ id, cycleId, occurrenceId, status: 'completed' as const, date });
+
+  it('marks a workout done again, on the day it was done, when a stale save put it back to scheduled (build 23 feedback)', () => {
+    const cycle = generateCycle(rotationPlan(), 'user-1', 1, '2026-09-21');
+    const legs = cycle.occurrences.find(o => o.workoutId === 'legs')!;
+    // Done early on the rest day, then the cycle was overwritten with the old copy.
+    const restored = restoreLostCompletions(cycle, [finished(cycle.id, legs.id, '2026-09-24')]);
+    const back = restored.occurrences.find(o => o.id === legs.id)!;
+    expect(back).toMatchObject({ status: 'completed', sessionId: 'sess-1', date: '2026-09-24' });
+    expect(restored.occurrences.find(o => o.status === 'rest')?.date).toBe('2026-09-23');
+  });
+
+  it('restores two items done the same day', () => {
+    const cycle = generateCycle(rotationPlan(), 'user-1', 1, '2026-09-21');
+    const [push, pull] = cycle.occurrences;
+    const restored = restoreLostCompletions(cycle, [finished(cycle.id, push.id, '2026-09-21', 'a'), finished(cycle.id, pull.id, '2026-09-21', 'b')]);
+    expect(getOccurrencesForDate(restored, '2026-09-21').map(o => `${o.workoutId}:${o.status}`)).toEqual(['push:completed', 'pull:completed']);
+  });
+
+  it('marks an in-progress item whose finish was lost, and a skipped one', () => {
+    const cycle = generateCycle(rotationPlan(), 'user-1', 1, '2026-09-21');
+    const [push, pull] = cycle.occurrences;
+    const lost = skipOccurrence(markOccurrence(cycle, push.id, 'in_progress', 'a'), pull.id);
+    const restored = restoreLostCompletions(lost, [finished(cycle.id, push.id, '2026-09-21', 'a'), finished(cycle.id, pull.id, '2026-09-22', 'b')]);
+    expect(restored.occurrences.find(o => o.id === push.id)).toMatchObject({ status: 'completed', sessionId: 'a' });
+    expect(restored.occurrences.find(o => o.id === pull.id)).toMatchObject({ status: 'completed', sessionId: 'b', date: '2026-09-22' });
+  });
+
+  it('leaves alone done items, other cycles, unfinished sessions, and items another session has under way', () => {
+    const cycle = generateCycle(rotationPlan(), 'user-1', 1, '2026-09-21');
+    const [push, pull, legs] = cycle.occurrences;
+    const held = markOccurrence(markOccurrence(cycle, push.id, 'completed', 'a'), legs.id, 'in_progress', 'newer');
+    const sessions = [
+      finished(cycle.id, push.id, '2026-09-21', 'old'),
+      finished('other-cycle', pull.id, '2026-09-22'),
+      { ...finished(cycle.id, pull.id, '2026-09-22'), status: 'abandoned' as const },
+      finished(cycle.id, legs.id, '2026-09-23', 'older'),
+    ];
+    expect(restoreLostCompletions(held, sessions)).toBe(held);
   });
 });

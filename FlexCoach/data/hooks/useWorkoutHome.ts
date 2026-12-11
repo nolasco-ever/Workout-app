@@ -8,7 +8,7 @@ import { withPrefDefaults } from '../engine/notifications';
 import { planRepository } from '../repositories/planRepository';
 import { cycleRepository } from '../repositories/cycleRepository';
 import { sessionRepository } from '../repositories/sessionRepository';
-import { healStuckCycleReport, repairCycleNumbers } from '../services/workoutService';
+import { healStuckCycleReport, repairCycleNumbers, restoreFinishedWorkouts } from '../services/workoutService';
 
 export interface WorkoutHomeState {
   loading: boolean;
@@ -96,6 +96,12 @@ export const useWorkoutHome = (): WorkoutHomeState => {
     if (!uid || !rawCycle) return;
     healStuckCycleReport(uid, rawCycle).catch(err => console.warn('cycle report heal failed', err));
   }, [uid, rawCycle]);
+
+  // A finished workout the cycle shows as still to do is marked done again (build 23 feedback).
+  useEffect(() => {
+    if (!uid || !rawCycle || rawCycle.status !== 'active') return;
+    restoreFinishedWorkouts(uid, rawCycle, fromCycleStart, profile).catch(err => console.warn('restoring finished workouts failed', err));
+  }, [uid, rawCycle, fromCycleStart, profile]);
 
   // Once per sign-in: cycles numbered before the current rule get fixed.
   useEffect(() => {

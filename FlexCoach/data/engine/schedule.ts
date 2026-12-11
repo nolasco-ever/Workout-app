@@ -1,4 +1,4 @@
-import { Cycle, Id, LocalDate, Occurrence, Plan, ScheduleDay, Workout } from '../models';
+import { Cycle, Id, LocalDate, Occurrence, Plan, ScheduleDay, Session, Workout } from '../models';
 import { addDays, nextWeekday } from './dates';
 import { newId } from './ids';
 
@@ -289,6 +289,28 @@ export const markOccurrence = (
   occurrences: cycle.occurrences.map(o => (o.id === occurrenceId ? { ...o, status, sessionId } : o)),
   updatedAt: now,
 });
+
+/**
+ * Put back finished workouts the cycle lost (build 23 feedback): a phone
+ * holding an old copy of the cycle wrote it back over two workouts that
+ * were finished on another phone, so they showed as still to do. Each
+ * finished session of this cycle marks its item done again, on the day it
+ * was done, as starting it then had. An item another session has since
+ * taken over is left alone. Comes back unchanged when nothing was lost.
+ */
+export const restoreLostCompletions = (cycle: Cycle, sessions: Pick<Session, 'id' | 'cycleId' | 'occurrenceId' | 'status' | 'date'>[], now: number = Date.now()): Cycle => {
+  let next = cycle;
+  for (const s of sessions) {
+    if (s.status !== 'completed' || s.cycleId !== cycle.id || !s.occurrenceId) continue;
+    const occ = next.occurrences.find(o => o.id === s.occurrenceId);
+    if (!occ || occ.status === 'completed' || occ.status === 'rest') continue;
+    if (occ.status === 'in_progress' && occ.sessionId && occ.sessionId !== s.id) continue;
+    if (occ.status === 'skipped') next = unskipOccurrence(next, occ.id, s.date, now);
+    else if (occ.status === 'scheduled' && occ.date !== s.date) next = moveOccurrenceToDate(next, occ.id, s.date, now);
+    next = markOccurrence(next, occ.id, 'completed', s.id, now);
+  }
+  return next;
+};
 
 /**
  * Where today sits in the cycle, counting days (dates), not items: a day with

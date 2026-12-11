@@ -9,6 +9,29 @@ Until 2026-11-07 this list lived only in Claude's session memory; this file is
 now the official copy. Keep it current: add deferrals under the right heading
 and move finished work to **Done**.
 
+## Build 23 tester feedback (2026-12-11)
+
+Exports in `~/Documents/FlexCoach_Feedback/build_23/` (`testflight_feedback`,
+`-2` … `-5`; "fb-N" below). Same standing approval as build 22.
+
+Bugs
+- [ ] B23-3 Cardio done early on a rest day (Dec 9, on the Duo) still shows
+      as scheduled for the next day on both phones, and the morning
+      notification lists it (fb-3, fb-5). Cause: every cycle change rewrote
+      the whole cycle from the copy the phone held, so a stale copy could
+      wipe others' changes. Fix: changes apply to the stored cycle as it is
+      now, and finished sessions put lost completions back.
+
+Small changes
+- [ ] B23-1 Edit-workout rows are crowded: move the "i" off the row to the
+      exercise's targets screen, next to its name (fb-1).
+
+Design first (canvas)
+- [ ] B23-4 iPhone Duo: the cardio screen runs under the Dynamic Island
+      column in portrait, and the landscape layout covers the rings (fb-4).
+- [ ] B23-2 "We need better cardio goals" (fb-2). Plan with #19 cardio
+      records and #13 progression.
+
 ## Build 22 tester feedback (2026-11-25)
 
 Exports in `~/Documents/FlexCoach_Feedback/build_22/` (`testflight_feedback`,

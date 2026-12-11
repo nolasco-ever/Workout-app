@@ -33,6 +33,7 @@ import {
   nextCycleNumberAfter,
   pushDay,
   renumberCycles,
+  restoreLostCompletions,
   skipOccurrence,
 } from '../engine/schedule';
 import { ExerciseProgression, progressPlan, roundWarmupKg, targetsForCycle } from '../engine/progression';
@@ -83,26 +84,33 @@ const tellBuddiesMoved = (uid: Id, profile: UserProfile | null, before: Cycle, a
  * gets pushed out of a weekly cycle.
  */
 export const pushDayTo = async (uid: Id, plan: Plan, cycle: Cycle, date: LocalDate, targetDate: LocalDate, profile: UserProfile | null = null): Promise<Cycle> => {
-  const ids = scheduledOn(cycle, date).map(o => o.id);
-  let updated = cycle;
-  for (let guard = 0; guard < 60; guard++) {
-    const occ = updated.occurrences.find(o => o.id === ids[0]);
-    if (!occ || occ.status !== 'scheduled' || occ.date >= targetDate) break;
-    updated = pushDay(updated, plan, occ.date);
-  }
-  // A weekly plan can push the last item out of the cycle, which resolves it.
-  updated = settleCycleReport(updated, Date.now(), withPrefDefaults(profile?.notifications).morningTime);
-  await cycleRepository.save(uid, updated);
-  tellBuddiesMoved(uid, profile, cycle, updated, ids);
+  let before = cycle;
+  let ids: Id[] = [];
+  const updated = await cycleRepository.change(uid, cycle, latest => {
+    before = latest;
+    ids = scheduledOn(latest, date).map(o => o.id);
+    let next = latest;
+    for (let guard = 0; guard < 60; guard++) {
+      const occ = next.occurrences.find(o => o.id === ids[0]);
+      if (!occ || occ.status !== 'scheduled' || occ.date >= targetDate) break;
+      next = pushDay(next, plan, occ.date);
+    }
+    // A weekly plan can push the last item out of the cycle, which resolves it.
+    return next === latest ? latest : settleCycleReport(next, Date.now(), withPrefDefaults(profile?.notifications).morningTime);
+  });
+  tellBuddiesMoved(uid, profile, before, updated, ids);
   return updated;
 };
 
 /** Skip everything still scheduled on a day, for this cycle ("Not today", the missed sheet). */
 export const skipDay = async (uid: Id, cycle: Cycle, date: LocalDate, profile: UserProfile | null = null): Promise<Cycle> => {
-  const items = scheduledOn(cycle, date);
-  const skipped = items.reduce((c, o) => skipOccurrence(c, o.id), cycle);
-  const updated = settleCycleReport(skipped, Date.now(), withPrefDefaults(profile?.notifications).morningTime);
-  await cycleRepository.save(uid, updated);
+  let items: Occurrence[] = [];
+  const updated = await cycleRepository.change(uid, cycle, latest => {
+    items = scheduledOn(latest, date);
+    if (items.length === 0) return latest;
+    const skipped = items.reduce((c, o) => skipOccurrence(c, o.id), latest);
+    return settleCycleReport(skipped, Date.now(), withPrefDefaults(profile?.notifications).morningTime);
+  });
   for (const o of items) {
     const occ = updated.occurrences.find(u => u.id === o.id);
     if (occ) afterWorkoutSkipped(uid, profile, occ).catch(err => console.warn('buddy activity failed', err));
@@ -140,8 +148,7 @@ export const startSession = async (uid: Id, plan: Plan, cycle: Cycle, occurrence
   };
   const started = swap ? swapAtStart(session, workout, plan, swap, history, unit) : session;
   await sessionRepository.save(uid, started);
-  const updatedCycle = markOccurrence(cycle, occurrence.id, 'in_progress', session.id);
-  await cycleRepository.save(uid, updatedCycle);
+  const updatedCycle = await cycleRepository.change(uid, cycle, latest => markOccurrence(latest, occurrence.id, 'in_progress', session.id));
   return { session: started, cycle: updatedCycle };
 };
 
@@ -191,10 +198,14 @@ export const startQuickSession = async (uid: Id, kind?: ExerciseKind): Promise<S
  * like a missed day), so nothing lands in the past. Buddies see each as moved.
  */
 export const moveDayTo = async (uid: Id, plan: Plan, cycle: Cycle, date: LocalDate, targetDate: LocalDate, profile: UserProfile | null = null): Promise<Cycle> => {
-  const ids = scheduledOn(cycle, date).map(o => o.id);
-  const current = settleCycleReport(moveDayToDate(cycle, plan, date, targetDate), Date.now(), withPrefDefaults(profile?.notifications).morningTime);
-  await cycleRepository.save(uid, current);
-  tellBuddiesMoved(uid, profile, cycle, current, ids);
+  let before = cycle;
+  let ids: Id[] = [];
+  const current = await cycleRepository.change(uid, cycle, latest => {
+    before = latest;
+    ids = scheduledOn(latest, date).map(o => o.id);
+    return settleCycleReport(moveDayToDate(latest, plan, date, targetDate), Date.now(), withPrefDefaults(profile?.notifications).morningTime);
+  });
+  tellBuddiesMoved(uid, profile, before, current, ids);
   return current;
 };
 
@@ -210,10 +221,14 @@ export const occupantsOn = (cycle: Cycle, date: LocalDate): { items: Occurrence[
  * day's items back. Null when there is nothing new to ask about.
  */
 export const beginMissedPrompt = async (uid: Id, cycle: Cycle, todayDate: LocalDate): Promise<{ cycle: Cycle; ask: Occurrence[]; skipped: Occurrence[] } | null> => {
-  const result = resolveMissed(cycle, todayDate);
-  if (!result.ask) return null;
-  await cycleRepository.save(uid, result.cycle);
-  return { cycle: result.cycle, ask: result.ask, skipped: result.skipped };
+  let result: ReturnType<typeof resolveMissed> | null = null;
+  const updated = await cycleRepository.change(uid, cycle, latest => {
+    result = resolveMissed(latest, todayDate);
+    return result.ask ? result.cycle : latest;
+  });
+  const resolved = result as ReturnType<typeof resolveMissed> | null;
+  if (!resolved?.ask) return null;
+  return { cycle: updated, ask: resolved.ask, skipped: resolved.skipped };
 };
 
 /**
@@ -225,15 +240,16 @@ export const beginMissedPrompt = async (uid: Id, cycle: Cycle, todayDate: LocalD
  */
 export const startWorkoutNow = async (uid: Id, plan: Plan, cycle: Cycle, occurrence: Occurrence, unit: WeightUnit = 'lb', swap?: PreviewSwap): Promise<{ session: Session; cycle: Cycle }> => {
   const todayDate = today();
-  let current = cycle;
-  if (occurrence.status === 'skipped') {
-    current = unskipOccurrence(cycle, occurrence.id, todayDate);
-    await cycleRepository.save(uid, current);
-  } else if (occurrence.date > todayDate) {
-    current = moveOccurrenceToDate(cycle, occurrence.id, todayDate);
-    await cycleRepository.save(uid, current);
-  } else if (occurrence.date < todayDate) {
-    current = await pushDayTo(uid, plan, cycle, occurrence.date, todayDate);
+  // Decided on the stored cycle: the screen's copy may be out of date.
+  const stored = (await cycleRepository.get(uid, cycle.id).catch(() => null)) ?? cycle;
+  const held = stored.occurrences.find(o => o.id === occurrence.id) ?? occurrence;
+  let current = stored;
+  if (held.status === 'skipped') {
+    current = await cycleRepository.change(uid, stored, latest => unskipOccurrence(latest, occurrence.id, todayDate));
+  } else if (held.status === 'scheduled' && held.date > todayDate) {
+    current = await cycleRepository.change(uid, stored, latest => moveOccurrenceToDate(latest, occurrence.id, todayDate));
+  } else if (held.status === 'scheduled' && held.date < todayDate) {
+    current = await pushDayTo(uid, plan, stored, held.date, todayDate);
   }
   const moved = current.occurrences.find(o => o.id === occurrence.id);
   if (!moved || moved.status !== 'scheduled') throw new Error('Workout could not be scheduled for today');
@@ -306,10 +322,14 @@ export interface SessionResult {
 
 export const finishSession = async (uid: Id, profile: UserProfile | null, session: Session, cycle: Cycle | null): Promise<SessionResult> => {
   const finished = await sessionRepository.finish(uid, session, 'completed');
-  const marked = cycle && session.occurrenceId ? markOccurrence(cycle, session.occurrenceId, 'completed', session.id) : cycle;
-  // The last workout of the cycle also sets when its report lands.
-  const updatedCycle = marked ? settleCycleReport(marked, Date.now(), withPrefDefaults(profile?.notifications).morningTime) : marked;
-  if (updatedCycle && updatedCycle !== cycle) await cycleRepository.save(uid, updatedCycle);
+  const occurrenceId = session.occurrenceId;
+  // Marked on the stored cycle, not the copy the workout opened with. The last workout of the cycle also sets when its report lands.
+  const updatedCycle =
+    cycle && occurrenceId
+      ? await cycleRepository.change(uid, cycle, latest =>
+          settleCycleReport(markOccurrence(latest, occurrenceId, 'completed', session.id), Date.now(), withPrefDefaults(profile?.notifications).morningTime),
+        )
+      : cycle;
 
   const completed = await sessionRepository.listCompleted(uid);
   const history = completed.filter(s => s.id !== session.id);
@@ -333,13 +353,11 @@ export const finishSession = async (uid: Id, profile: UserProfile | null, sessio
 export const abandonSession = async (uid: Id, session: Session, cycle: Cycle | null): Promise<Cycle | null> => {
   await sessionRepository.finish(uid, session, 'abandoned');
   if (!cycle || !session.occurrenceId) return cycle;
-  const updated: Cycle = {
-    ...cycle,
-    occurrences: cycle.occurrences.map(o => (o.id === session.occurrenceId ? { ...o, status: 'scheduled' as const, sessionId: null } : o)),
+  return cycleRepository.change(uid, cycle, latest => ({
+    ...latest,
+    occurrences: latest.occurrences.map(o => (o.id === session.occurrenceId && o.sessionId === session.id ? { ...o, status: 'scheduled' as const, sessionId: null } : o)),
     updatedAt: Date.now(),
-  };
-  await cycleRepository.save(uid, updated);
-  return updated;
+  }));
 };
 
 export interface CycleReview {
@@ -390,16 +408,23 @@ export const repairCycleNumbers = async (uid: Id): Promise<void> => {
 };
 
 /** Stamp a report time on a cycle that resolved without one (see healCycleReport); a no-op otherwise. */
+/** Finished workouts a stale save took off the cycle are marked done again (build 23 feedback). */
+export const restoreFinishedWorkouts = async (uid: Id, cycle: Cycle, sessions: Session[], profile: UserProfile | null): Promise<void> => {
+  if (restoreLostCompletions(cycle, sessions) === cycle) return;
+  await cycleRepository.change(uid, cycle, latest => {
+    const restored = restoreLostCompletions(latest, sessions);
+    return restored === latest ? latest : settleCycleReport(restored, Date.now(), withPrefDefaults(profile?.notifications).morningTime);
+  });
+};
+
 export const healStuckCycleReport = async (uid: Id, cycle: Cycle): Promise<void> => {
-  const healed = healCycleReport(cycle, Date.now());
-  if (healed !== cycle) await cycleRepository.save(uid, healed);
+  if (healCycleReport(cycle, Date.now()) !== cycle) await cycleRepository.change(uid, cycle, latest => healCycleReport(latest, Date.now()));
 };
 
 /** The owner opened the report: the next cycle may start. Stamped once. */
 export const markCycleReportReviewed = async (uid: Id, cycle: Cycle): Promise<Cycle> => {
   if (cycle.reportReviewedAt) return cycle;
-  const updated = { ...cycle, reportReviewedAt: Date.now() };
-  await cycleRepository.save(uid, updated);
+  const updated = await cycleRepository.change(uid, cycle, latest => (latest.reportReviewedAt ? latest : { ...latest, reportReviewedAt: Date.now() }));
   // A reviewed cycle counts towards the cycle badges.
   if (features.achievements) judgeAchievements(uid, null, { cycleId: cycle.id }).catch(err => console.warn('achievement judging failed', err));
   return updated;
@@ -408,9 +433,7 @@ export const markCycleReportReviewed = async (uid: Id, cycle: Cycle): Promise<Cy
 /** The "report is ready" modal was shown; it won't show again for this cycle. */
 export const markCycleReportPrompted = async (uid: Id, cycle: Cycle): Promise<Cycle> => {
   if (cycle.reportPromptedAt) return cycle;
-  const updated = { ...cycle, reportPromptedAt: Date.now() };
-  await cycleRepository.save(uid, updated);
-  return updated;
+  return cycleRepository.change(uid, cycle, latest => (latest.reportPromptedAt ? latest : { ...latest, reportPromptedAt: Date.now() }));
 };
 
 export const startNextCycle = async (uid: Id, given: Plan, cycle: Cycle): Promise<Cycle> => {
@@ -418,8 +441,7 @@ export const startNextCycle = async (uid: Id, given: Plan, cycle: Cycle): Promis
   // "Adjust plan" can change the schedule before Start next cycle (build 22: a workout added to a day was missing
   // from the new cycle).
   const plan = (await planRepository.get(uid, given.id).catch(() => null)) ?? given;
-  const { cycle: closed } = closeCycle(cycle);
-  await cycleRepository.save(uid, closed);
+  const closed = await cycleRepository.change(uid, cycle, latest => closeCycle(latest).cycle);
   afterCycleFinished(uid, closed.id, closed.number, summarizeCycle(closed, [], []).completionRate).catch(err => console.warn('buddy activity failed', err));
   const next = generateCycle(plan, uid, nextCycleNumberAfter(closed), nextCycleStart(plan, closed, today()));
   await cycleRepository.save(uid, next);

@@ -77,11 +77,14 @@ export const saveActivePlan = async (uid: Id, before: Plan, after: Plan, activeC
   const pruned = pruneSchedule(after);
   await planRepository.save(uid, pruned);
   if (!activeCycle || activeCycle.planId !== pruned.id || !cycleNeedsRestart(before, pruned)) return { rebuilt: false };
-  const rebuilt = rebuildCycle(activeCycle, pruned, today());
-  if (rebuilt === activeCycle) return { rebuilt: false };
-  // An edit can take away the last workouts still open; the report then follows as after any last workout.
-  await cycleRepository.save(uid, settleCycleReport(rebuilt, Date.now(), withPrefDefaults(undefined).morningTime));
-  return { rebuilt: true };
+  let rebuilt = false;
+  await cycleRepository.change(uid, activeCycle, latest => {
+    const next = rebuildCycle(latest, pruned, today());
+    rebuilt = next !== latest;
+    // An edit can take away the last workouts still open; the report then follows as after any last workout.
+    return rebuilt ? settleCycleReport(next, Date.now(), withPrefDefaults(undefined).morningTime) : latest;
+  });
+  return { rebuilt };
 };
 
 /**
@@ -93,7 +96,7 @@ export const startFreshCycle = async (uid: Id, plan: Plan, startDate: LocalDate 
   const previous = await cycleRepository.listForPlan(uid, plan.id);
   const number = nextCycleNumber(previous);
   for (const c of previous.filter(c => c.status === 'active')) {
-    await cycleRepository.save(uid, closeCycle(c).cycle);
+    await cycleRepository.change(uid, c, latest => closeCycle(latest).cycle);
   }
   const cycle = generateCycle(plan, uid, number, startDate);
   await cycleRepository.save(uid, cycle);
@@ -113,7 +116,7 @@ export const activatePlan = async (uid: Id, plan: Plan, startDate: LocalDate = t
 };
 
 export const deactivatePlan = async (uid: Id, plan: Plan, activeCycle: Cycle | null): Promise<void> => {
-  if (activeCycle) await cycleRepository.save(uid, closeCycle(activeCycle).cycle);
+  if (activeCycle) await cycleRepository.change(uid, activeCycle, latest => closeCycle(latest).cycle);
   await planRepository.save(uid, { ...plan, status: 'draft' });
   await userRepository.update(uid, { activePlanId: null, activeCycleId: null });
 };
