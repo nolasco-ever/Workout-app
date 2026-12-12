@@ -1,4 +1,4 @@
-import { cardioDoneRows, cardioScreenKind, paceSecPer, speedPerHour } from '../../data/engine/cardioScreen';
+import { CardioWindow, cardioArrangement, cardioDoneRows, cardioScreenKind, paceSecPer, ringsScale, speedPerHour } from '../../data/engine/cardioScreen';
 import { WATCH_LIVE_STALE_MS, freshWatchLive, parseWatchLive } from '../../data/liveActivity/watchLive';
 
 describe('cardio screen kinds (v1 #10.6)', () => {
@@ -107,5 +107,41 @@ describe('old-library cardio picked from the merged list (build 21)', () => {
     expect(cardioScreenKind('legacy:x_Running_Outdoor')).toEqual(cardioScreenKind('x_Running_Outdoor'));
     expect(cardioScreenKind('legacy:x_Running_Outdoor').behind).toBe('map');
     expect(cardioScreenKind('legacy:Running_Treadmill').stats).toEqual(['distance', 'pace', 'heartRate', 'calories']);
+  });
+});
+
+describe('cardio arrangement on folding phones (B23-4)', () => {
+  const win = (width: number, height: number, extra: Partial<CardioWindow> = {}): CardioWindow => ({ width, height, foldable: true, fold: null, tabletop: false, ...extra });
+
+  it('keeps the phone layout on phones and the Duo closed', () => {
+    expect(cardioArrangement(win(402, 874, { foldable: false }))).toEqual({ kind: 'phone' });
+    expect(cardioArrangement(win(466, 678))).toEqual({ kind: 'phone' });
+  });
+
+  it('puts the closed Duo on its side into tent, but never a phone that does not fold', () => {
+    expect(cardioArrangement(win(678, 466))).toEqual({ kind: 'tent' });
+    expect(cardioArrangement(win(678, 466, { foldable: false }))).toEqual({ kind: 'phone' });
+  });
+
+  it('opens upright as the larger phone layout', () => {
+    expect(cardioArrangement(win(669, 951))).toEqual({ kind: 'upright' });
+  });
+
+  it('splits sideways at the reported crease, or the middle without one', () => {
+    expect(cardioArrangement(win(951, 669, { fold: { axis: 'vertical', x: 468, y: 0, width: 14, height: 669 } }))).toEqual({ kind: 'sideways', split: 468, gap: 14 });
+    expect(cardioArrangement(win(1000, 700, { foldable: false }))).toEqual({ kind: 'sideways', split: 480, gap: 40 });
+    // A half-read crease far from the middle is not laid out to.
+    expect(cardioArrangement(win(951, 669, { fold: { axis: 'vertical', x: 100, y: 0, width: 14, height: 669 } }))).toEqual({ kind: 'sideways', split: 455.5, gap: 40 });
+  });
+
+  it('stands half folded as flex, split at the fold', () => {
+    expect(cardioArrangement(win(669, 951, { tabletop: true, fold: { axis: 'horizontal', x: 0, y: 468, width: 669, height: 14 } }))).toEqual({ kind: 'flex', split: 468, gap: 14 });
+  });
+
+  it('fits the rings into the room they have', () => {
+    expect(ringsScale(400)).toBe(1);
+    expect(ringsScale(272)).toBeCloseTo(0.8);
+    expect(ringsScale(500, 1.15)).toBe(1.15);
+    expect(ringsScale(100)).toBe(0.55);
   });
 });

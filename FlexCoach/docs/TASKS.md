@@ -27,7 +27,7 @@ Small changes
       exercise's targets screen, next to its name (fb-1).
 
 Design first (canvas)
-- [ ] B23-4 iPhone Duo: the cardio screen runs under the Dynamic Island
+- [x] B23-4 iPhone Duo: the cardio screen runs under the Dynamic Island
       column in portrait, and the landscape layout covers the rings (fb-4).
 - [ ] B23-2 "We need better cardio goals" (fb-2). Plan with #19 cardio
       records and #13 progression.

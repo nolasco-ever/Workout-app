@@ -4,6 +4,25 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-12 12:54 · The cardio screen gets a layout per Duo posture
+
+- **Project:** FlexCoach
+- **Type:** design
+- **Decision:** From the B23-4 boards on the canvas. Closed and phones:
+  today's layout at full width, with the header level with the camera
+  and the rings sized to fit wholly above the panel. Tent: rings left,
+  panel right with the numbers two by two. Open upright: the phone layout,
+  larger, the panel in a 480-pt column. Open sideways and book: two pages
+  split at the crease, rings left and the panel right (numbers two by
+  two), nothing on the crease. Flex: rings and time above the fold,
+  numbers and buttons below. Outdoors the map takes the rings' place.
+- **Why:** On the Duo the panel covered the rings, and sideways it spread
+  across the whole width. Claude's first closed board kept clear of the
+  status column; the owner's rule is that a screen with no tab bar may
+  use the full width under it, so closed stays full width.
+- **Source:** build 23 feedback, B23-4 (fb-4).
+- **Decided by:** owner.
+
 ## 2026-12-11 10:28 · "How to" moves from the workout's rows to the exercise screen
 
 - **Project:** FlexCoach

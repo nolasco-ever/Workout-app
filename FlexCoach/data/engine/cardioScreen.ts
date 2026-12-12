@@ -116,3 +116,54 @@ export const cardioDoneRows = (kind: CardioScreenKind, set: Pick<LoggedSet, 'dis
   }
   return rows;
 };
+
+/**
+ * How the cardio screen is arranged for the window it has (build 23, B23-4,
+ * the "B23-4 · Cardio screen on the iPhone Duo" boards). `phone`: every phone
+ * and a folding phone closed, one column at full width. `upright`: the
+ * inner display held upright, the phone layout larger. `tent`: closed and
+ * on its side, rings left and panel right. `sideways`: the inner display on
+ * its side (flat or as a book), two pages split at the crease. `flex`: half
+ * folded and standing, watched above the fold and tapped below it.
+ */
+export type CardioArrangement =
+  | { kind: 'phone' }
+  | { kind: 'upright' }
+  | { kind: 'tent' }
+  | { kind: 'sideways'; split: number; gap: number }
+  | { kind: 'flex'; split: number; gap: number };
+
+/** Wider than this is the inner display on its side or a tablet; narrower on its side is a closed folding phone. */
+export const CARDIO_SIDEWAYS_MIN = 700;
+/** Upright and at least this wide is the inner display (669 pt) or a tablet. */
+export const CARDIO_UPRIGHT_MIN = 560;
+/** The gap left at the window's middle when no fold is reported (Android, tablets). */
+export const CARDIO_SPLIT_GAP = 40;
+
+export interface CardioWindow {
+  width: number;
+  height: number;
+  foldable: boolean;
+  /** The fold's band in window points, flat or folded; null when none is reported. */
+  fold: { axis: 'vertical' | 'horizontal'; x: number; y: number; width: number; height: number } | null;
+  /** Half folded with the hinge flat, standing like a laptop. */
+  tabletop: boolean;
+}
+
+export const cardioArrangement = (w: CardioWindow): CardioArrangement => {
+  const landscape = w.width > w.height;
+  if (w.tabletop && w.fold?.axis === 'horizontal') return { kind: 'flex', split: w.fold.y, gap: w.fold.height };
+  if (landscape && w.width >= CARDIO_SIDEWAYS_MIN) {
+    // A reported crease near the middle is where the pages part; otherwise the window's middle.
+    const f = w.fold;
+    if (f && f.axis === 'vertical' && f.x > w.width * 0.3 && f.x < w.width * 0.7) return { kind: 'sideways', split: f.x, gap: f.width };
+    return { kind: 'sideways', split: w.width / 2 - CARDIO_SPLIT_GAP / 2, gap: CARDIO_SPLIT_GAP };
+  }
+  if (landscape && w.foldable) return { kind: 'tent' };
+  if (!landscape && w.width >= CARDIO_UPRIGHT_MIN) return { kind: 'upright' };
+  return { kind: 'phone' };
+};
+
+/** The rings are drawn 340 pt across; this fits them into the room between the header and the panel, never larger than `max`. */
+export const RINGS_SIZE = 340;
+export const ringsScale = (room: number, max = 1, min = 0.55): number => Math.max(min, Math.min(max, room / RINGS_SIZE));
