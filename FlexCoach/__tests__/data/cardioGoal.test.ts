@@ -1,7 +1,12 @@
 import {
   GOAL_STEP_DISTANCE_M,
   GOAL_STEP_PACE_SEC_PER_KM,
+  draftFromGoal,
   emptyGoal,
+  goalFromDraft,
+  goalLine,
+  sameGoal,
+  stepText,
   goalProgress,
   grownGoal,
   judgeGoal,
@@ -152,5 +157,40 @@ describe('cardio goal: progress during the run', () => {
     expect(p.distanceFraction).toBeNull();
     expect(p.paceDeltaSecPerKm).toBeNull();
     expect(p.timeLeftSec).toBe(36 * 60 - 600);
+  });
+});
+
+describe('cardio goal: the exercise sheet', () => {
+  it('says the goal in one line', () => {
+    expect(goalLine(threeIn36(), 'mi')).toBe('3.00 mi in 36:00 (12:00 per mi)');
+    expect(goalLine({ ...emptyGoal(), by: ['distance', 'pace'], distanceM: 3 * MI, paceSecPerKm: paceFromUnit(600, 'mi') }, 'mi')).toBe('3.00 mi at 10:00 per mi (30:00)');
+    expect(goalLine({ ...emptyGoal(), by: ['pace'], paceSecPerKm: 3600 / 24 }, 'km', true)).toBe('24.0 km/h');
+    expect(goalLine(emptyGoal(), 'mi')).toBeNull();
+  });
+
+  it('turns a goal into the fields and back', () => {
+    const g = setGoalGrows(threeIn36(), 'distance', 'mi');
+    const draft = draftFromGoal(g, 'mi');
+    expect(draft).toMatchObject({ distance: '3', duration: '2160', pace: '', step: '0.25' });
+    const back = goalFromDraft(draft, 'mi');
+    expect(back.errors).toEqual({});
+    expect(sameGoal(back.goal, g)).toBe(true);
+  });
+
+  it('reports every empty chosen field at once', () => {
+    const draft = { ...draftFromGoal(setGoalGrows(threeIn36(), 'time', 'mi'), 'mi'), distance: '', duration: '', step: '' };
+    expect(Object.keys(goalFromDraft(draft, 'mi').errors).sort()).toEqual(['distance', 'step', 'time']);
+  });
+
+  it('reads a ride\'s speed and its step in mph', () => {
+    const draft = { goal: { ...emptyGoal(), by: ['pace' as const], grows: 'pace' as const, step: 1 }, distance: '', duration: '', pace: '15', step: '0.5' };
+    const { goal } = goalFromDraft(draft, 'mi', true);
+    expect(speedFromPace(goal.paceSecPerKm!, 'mi')).toBeCloseTo(15);
+    expect(stepText(goal, 'mi', true)).toBe('0.5');
+  });
+
+  it('tells a changed goal from the one the sheet opened with', () => {
+    expect(sameGoal(threeIn36(), { ...threeIn36(), setAt: 5 })).toBe(true);
+    expect(sameGoal(threeIn36(), { ...threeIn36(), durationSec: 2100 })).toBe(false);
   });
 });

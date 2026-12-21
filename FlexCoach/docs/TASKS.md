@@ -34,7 +34,7 @@ Design first (canvas)
   - [x] Goal rules (pure, tested): the third goal worked out, hit or miss,
         next cycle's goal, live progress.
   - [x] Data, progression and records (longest, farthest, fastest pace).
-  - [ ] Exercise sheet: Goal and Progression cards.
+  - [x] Exercise sheet: Goal and Progression cards.
   - [ ] Cardio screen: goal under the clock, distance bar, pace ahead/behind.
   - [ ] Cardio done screen (goal hit/missed, records) and the preview.
 

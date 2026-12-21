@@ -182,3 +182,109 @@ export const paceFromUnit = (secPerUnit: number, unit: DistanceUnit): number => 
 /** Speed in mph or km/h from a pace per km, and back. */
 export const speedFromPace = (secPerKm: number, unit: DistanceUnit): number => (3600 / secPerKm) * (unit === 'mi' ? 1000 / M_PER_MI : 1);
 export const paceFromSpeed = (speed: number, unit: DistanceUnit): number => 3600 / (speed * (unit === 'mi' ? M_PER_MI / 1000 : 1));
+
+/** A pace for people: "12:00 per mi", or a ride's speed, "15.0 mph". */
+export const formatPace = (secPerKm: number, unit: DistanceUnit, ride = false): string => {
+  if (ride) return `${speedFromPace(secPerKm, unit).toFixed(1)} ${unit === 'mi' ? 'mph' : 'km/h'}`;
+  const s = Math.round(pacePerUnit(secPerKm, unit));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} per ${unit}`;
+};
+
+const clock = (sec: number): string => {
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+};
+
+const distanceText = (m: number, unit: DistanceUnit): string => `${(m / (unit === 'mi' ? M_PER_MI : 1000)).toFixed(2)} ${unit}`;
+
+/**
+ * The goal in one line: "3.00 mi in 36:00 (12:00 per mi)", "3.00 mi at
+ * 10:00 per mi (30:00)", "30:00 at 10:00 per mi (3.00 mi)", or a single
+ * part. Null without a goal.
+ */
+export const goalLine = (goal: CardioGoal, unit: DistanceUnit, ride = false): string | null => {
+  const g = resolveGoal(goal);
+  const d = g.distanceM ? distanceText(g.distanceM, unit) : null;
+  const t = g.durationSec ? clock(g.durationSec) : null;
+  const p = g.paceSecPerKm ? formatPace(g.paceSecPerKm, unit, ride) : null;
+  const has = (part: CardioGoalPart) => goal.by.includes(part);
+  if (has('distance') && has('time') && d && t) return p ? `${d} in ${t} (${p})` : `${d} in ${t}`;
+  if (has('distance') && has('pace') && d && p) return t ? `${d} at ${p} (${t})` : `${d} at ${p}`;
+  if (has('time') && has('pace') && t && p) return d ? `${t} at ${p} (${d})` : `${t} at ${p}`;
+  if (has('distance') && d) return d;
+  if (has('time') && t) return t;
+  if (has('pace') && p) return p;
+  return null;
+};
+
+/** The exercise sheet's goal fields as typed: whole seconds for time, step-as-time and pace (per the shown unit); decimals for distance, speed and a distance step. */
+export interface GoalDraft {
+  goal: CardioGoal;
+  distance: string;
+  duration: string;
+  /** Pace as seconds per mi or km; a ride's speed in mph or km/h. */
+  pace: string;
+  step: string;
+}
+
+const num = (text: string): number | null => {
+  const n = Number(text.replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+};
+const fixed = (n: number, places: number) => String(Number(n.toFixed(places)));
+
+/** The text for the step field from a goal's step, in the unit its part is shown in. */
+export const stepText = (goal: CardioGoal, unit: DistanceUnit, ride = false): string => {
+  if (!goal.grows || !goal.step) return '';
+  if (goal.grows === 'distance') return fixed(goal.step / (unit === 'mi' ? M_PER_MI : 1000), 2);
+  if (goal.grows === 'time') return String(Math.round(goal.step));
+  return ride ? fixed(goal.step * (unit === 'mi' ? 3600 / M_PER_MI : 3.6), 1) : String(Math.round(pacePerUnit(goal.step, unit)));
+};
+
+/** The fields' text from a goal: what the sheet starts with, and shows again after a chip changes the goal. */
+export const draftFromGoal = (goal: CardioGoal, unit: DistanceUnit, ride = false): GoalDraft => {
+  const g = resolveGoal(goal);
+  return {
+    goal,
+    distance: goal.by.includes('distance') && g.distanceM ? fixed(g.distanceM / (unit === 'mi' ? M_PER_MI : 1000), 2) : '',
+    duration: goal.by.includes('time') && g.durationSec ? String(Math.round(g.durationSec)) : '',
+    pace: goal.by.includes('pace') && g.paceSecPerKm ? (ride ? fixed(speedFromPace(g.paceSecPerKm, unit), 1) : String(Math.round(pacePerUnit(g.paceSecPerKm, unit)))) : '',
+    step: stepText(goal, unit, ride),
+  };
+};
+
+/**
+ * The goal the fields describe, with every problem at once: a chosen part
+ * left empty, or a step that isn't a number. Errors are keyed by field.
+ */
+export const goalFromDraft = (draft: GoalDraft, unit: DistanceUnit, ride = false): { goal: CardioGoal; errors: Partial<Record<CardioGoalPart | 'step', string>> } => {
+  const errors: Partial<Record<CardioGoalPart | 'step', string>> = {};
+  let goal = draft.goal;
+  const has = (part: CardioGoalPart) => goal.by.includes(part);
+  const distance = num(draft.distance);
+  const duration = num(draft.duration);
+  const pace = num(draft.pace);
+  if (has('distance') && distance === null) errors.distance = 'Enter a distance, or turn Distance off.';
+  if (has('time') && duration === null) errors.time = 'Enter a time, or turn Time off.';
+  if (has('pace') && pace === null) errors.pace = ride ? 'Enter a speed, or turn Speed off.' : 'Enter a pace, or turn Pace off.';
+  goal = setGoalValue(goal, 'distance', distance === null ? null : distance * (unit === 'mi' ? M_PER_MI : 1000));
+  goal = setGoalValue(goal, 'time', duration);
+  goal = setGoalValue(goal, 'pace', pace === null ? null : ride ? paceFromSpeed(pace, unit) : paceFromUnit(pace, unit));
+  if (goal.grows) {
+    const step = num(draft.step);
+    if (step === null) errors.step = 'Enter how much it grows each cycle.';
+    else if (goal.grows === 'distance') goal = { ...goal, step: step * (unit === 'mi' ? M_PER_MI : 1000) };
+    else if (goal.grows === 'time') goal = { ...goal, step };
+    else goal = { ...goal, step: ride ? step / (unit === 'mi' ? 3600 / M_PER_MI : 3.6) : paceFromUnit(step, unit) };
+  }
+  return { goal, errors };
+};
+
+/** Whether two goals ask the same thing (the stamp aside), so saving an untouched sheet doesn't reset its growth. */
+export const sameGoal = (a: CardioGoal, b: CardioGoal): boolean => {
+  const near = (x: number | null, y: number | null) => (x === null || y === null ? x === y : Math.abs(x - y) < 0.01);
+  return a.by.join() === b.by.join() && a.grows === b.grows && near(a.distanceM, b.distanceM) && near(a.durationSec, b.durationSec) && near(a.paceSecPerKm, b.paceSecPerKm) && near(a.step, b.step);
+};

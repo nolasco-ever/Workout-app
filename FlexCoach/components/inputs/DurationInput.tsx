@@ -88,7 +88,7 @@ export const DurationInput = ({ seconds, onChange, editable = true, inputStyle, 
 };
 
 /** DurationInput dressed like a TextField, with a label above. */
-export const DurationField = ({ label, hint, ...rest }: Props & { label: string; hint?: string }) => {
+export const DurationField = ({ label, hint, error, ...rest }: Props & { label: string; hint?: string; error?: string | null }) => {
   const { colors, radius, spacing, fonts } = useTheme();
   return (
     <View style={{ gap: spacing.xs }}>
@@ -101,14 +101,14 @@ export const DurationField = ({ label, hint, ...rest }: Props & { label: string;
           color: colors.ink,
           backgroundColor: colors.surface,
           borderWidth: 1,
-          borderColor: colors.line,
+          borderColor: error ? colors.error : colors.line,
           borderRadius: radius.md,
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.md,
           textAlign: 'center',
         }}
       />
-      {hint && <CustomText variant="caption" color={colors.inkMuted}>{hint}</CustomText>}
+      {(error || hint) && <CustomText variant="caption" color={error ? colors.error : colors.inkMuted}>{error ?? hint}</CustomText>}
     </View>
   );
 };

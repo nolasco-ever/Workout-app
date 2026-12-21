@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../../../data/auth/AuthProvider';
 import { WorkoutExercise, wantsWarmup } from '../../../../data/models';
-import { fromDisplayDistance, fromDisplayWeight, parseNumber, toDisplayDistance, toDisplayWeight } from '../../../../data/engine/units';
+import { fromDisplayWeight, parseNumber, toDisplayWeight } from '../../../../data/engine/units';
 import { getCatalogExercise } from '../../../../data/catalog/exerciseCatalog';
 import { CustomText } from '../../../../components/text/customText';
 import { SurfaceCard } from '../../../../components/cards/SurfaceCard';
@@ -15,6 +15,10 @@ import { SwitchRow } from '../../../../components/inputs/SwitchRow';
 import { DurationField } from '../../../../components/inputs/DurationInput';
 import { PrimaryButton } from '../../../../components/buttons/PrimaryButton';
 import { MuscleMap } from '../../../../components/anatomy/MuscleMap';
+import { CardioGoalCards } from './CardioGoalCards';
+import { GoalDraft, draftFromGoal, goalFromDraft, isRide, planGoal, resolveGoal, sameGoal } from '../../../../data/engine/cardioGoal';
+import { cardioScreenKind } from '../../../../data/engine/cardioScreen';
+import { CardioGoalPart } from '../../../../data/models';
 import { Icon } from '../../../../components/icons/Icon';
 import { generalIcons } from '../../../../components/icons/icon-library';
 import { useTheme } from '../../../../theme';
@@ -38,8 +42,12 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
   const [entry, setEntry] = useState<WorkoutExercise | undefined>(initial);
   const [weight, setWeight] = useState(str(toDisplayWeight(initial?.startingWeightKg ?? null, unit)));
   const [increment, setIncrement] = useState(str(toDisplayWeight(initial?.progression.weightIncrementKg ?? null, unit)));
-  const [distance, setDistance] = useState(str(toDisplayDistance(initial?.startingDistanceM ?? null, dist)));
   const [duration, setDuration] = useState(str(initial?.startingDurationSec ?? null));
+  // Cardio's goal (B23-2): its own fields, turned into a goal on Save.
+  const ride = !!initial && isRide(initial.exerciseId);
+  const timeOnly = !!initial && initial.measurement === 'distance_time' && !cardioScreenKind(initial.exerciseId).stats.includes('distance');
+  const [goalDraft, setGoalDraft] = useState<GoalDraft>(() => draftFromGoal(planGoal(initial ?? { startingDistanceM: null, startingDurationSec: null }), dist, ride));
+  const [goalErrors, setGoalErrors] = useState<Partial<Record<CardioGoalPart | 'step', string>>>({});
 
   if (!draft || !entry) return null;
   const catalog = getCatalogExercise(entry.exerciseId);
@@ -49,13 +57,39 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
   const timed = entry.measurement === 'time' || entry.measurement === 'distance_time';
 
   const save = () => {
+    if (entry.measurement === 'distance_time') return saveCardio();
     const next: WorkoutExercise = {
       ...entry,
       sets: timed ? 1 : entry.sets,
       startingWeightKg: weighted ? fromDisplayWeight(parseNumber(weight), unit) : null,
-      startingDurationSec: entry.measurement === 'time' || entry.measurement === 'distance_time' ? parseNumber(duration) : null,
-      startingDistanceM: entry.measurement === 'distance_time' ? fromDisplayDistance(parseNumber(distance), dist) : null,
+      startingDurationSec: entry.measurement === 'time' ? parseNumber(duration) : null,
+      startingDistanceM: null,
       progression: { ...entry.progression, weightIncrementKg: fromDisplayWeight(parseNumber(increment), unit) ?? entry.progression.weightIncrementKg },
+    };
+    update(p => ({
+      ...p,
+      workouts: p.workouts.map(w => (w.id === params.workoutId ? { ...w, exercises: w.exercises.map(e => (e.id === next.id ? next : e)) } : w)),
+    }));
+    if (embedded) onDone?.();
+    else navigation.goBack();
+  };
+
+  /** A cardio exercise saves its goal; only a changed one is stamped, so opening and saving the sheet doesn't reset its growth. */
+  const saveCardio = () => {
+    const { goal, errors } = goalFromDraft(goalDraft, dist, ride);
+    setGoalErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    const before = planGoal(entry);
+    const g = resolveGoal(goal);
+    const { cardioGoal: _old, ...rest } = entry;
+    const keep = sameGoal(goal, before) ? entry.cardioGoal : { ...goal, setAt: Date.now() };
+    const next: WorkoutExercise = {
+      ...rest,
+      sets: 1,
+      // Kept in step for whatever still reads the plain time and distance.
+      startingDurationSec: g.durationSec,
+      startingDistanceM: g.distanceM,
+      ...(keep ? { cardioGoal: keep } : {}),
     };
     update(p => ({
       ...p,
@@ -103,6 +137,9 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
           </SurfaceCard>
           )}
 
+          {entry.measurement === 'distance_time' ? (
+            <CardioGoalCards draft={goalDraft} onChange={d => { setGoalDraft(d); if (Object.keys(goalErrors).length) setGoalErrors(goalFromDraft(d, dist, ride).errors); }} unit={dist} ride={ride} timeOnly={timeOnly} errors={goalErrors} />
+          ) : (
           <SurfaceCard style={{ gap: spacing.md }}>
             <CustomText variant="heading">Starting point</CustomText>
             {weighted && (
@@ -116,11 +153,8 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
                 suffix={unit}
               />
             )}
-            {(entry.measurement === 'time' || entry.measurement === 'distance_time') && (
+            {entry.measurement === 'time' && (
               <DurationField id="entry-duration" label="Target time (optional)" seconds={duration} onChange={setDuration} />
-            )}
-            {entry.measurement === 'distance_time' && (
-              <TextField id="entry-distance" label="Target distance (optional)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" suffix={dist} />
             )}
             {repBased && (
               <TextField
@@ -134,6 +168,7 @@ export const ExerciseEntry = ({ workoutId, entryId, embedded = false, onDone }: 
               />
             )}
           </SurfaceCard>
+          )}
 
           {entry.measurement === 'weight_reps' && (
             <SurfaceCard style={{ padding: 0 }}>
