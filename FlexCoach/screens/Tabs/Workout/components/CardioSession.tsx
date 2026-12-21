@@ -6,8 +6,10 @@ import { LiquidGlassView, isLiquidGlassSupported } from '@callstack/liquid-glass
 import { DistanceUnit } from '../../../../data/models';
 import { CardioScreenKind, CardioStat, RINGS_SIZE, cardioArrangement, paceSecPer, ringsScale, speedPerHour } from '../../../../data/engine/cardioScreen';
 import { useFold } from '../../../../data/fold/useFold';
+import { CardioGoal } from '../../../../data/models';
+import { formatPace, goalLine, goalProgress, resolveGoal } from '../../../../data/engine/cardioGoal';
 import { useSideRail } from '../../../../navigation/useSideRail';
-import { formatDuration, toDisplayDistance } from '../../../../data/engine/units';
+import { formatDistance, formatDuration, toDisplayDistance } from '../../../../data/engine/units';
 import { CustomText } from '../../../../components/text/customText';
 import { Icon } from '../../../../components/icons/Icon';
 import { cardioControlIcons, cardioIcons, directionIcons } from '../../../../components/icons/icon-library';
@@ -30,6 +32,10 @@ interface Props {
   busy: boolean;
   /** Outdoors, the route so far (v1 #10.8): drawn behind the panel once it has a point. Null indoors. */
   route: { lat: number; lon: number }[] | null;
+  /** The cycle's goal for this exercise (B23-2), or null without one. */
+  goal: CardioGoal | null;
+  /** An outdoor ride: the goal's pace reads as speed. */
+  ride: boolean;
   onBack: () => void;
   onStart: () => void;
   onPause: () => void;
@@ -56,7 +62,7 @@ const Glass = ({ style, children, onLayout }: { style: object; children: React.R
  * the panel in 10.8; until then they show the rings too. On a folding phone
  * the arrangement follows how it is held (B23-4): see `cardioArrangement`.
  */
-export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanceM, bpm, kcal, unit, busy, route, onBack, onStart, onPause, onEnd }: Props) => {
+export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanceM, bpm, kcal, unit, busy, route, goal, ride, onBack, onStart, onPause, onEnd }: Props) => {
   const { colors, spacing, fonts, radius } = useTheme();
   const insets = useSafeAreaInsets();
   const started = running || elapsedSec > 0 || logged;
@@ -201,11 +207,61 @@ export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanc
             <CustomText variant="overline" color={colors.inkMuted} numberOfLines={1}>{LABEL[stat]}</CustomText>
             <CustomText variant="title" color={started && v.text !== '—' ? colors.ink : colors.inactive} style={{ fontVariant: ['tabular-nums'], fontSize: size, lineHeight: size + 4 }}>{v.text}</CustomText>
             <CustomText variant="caption" color={colors.inkMuted}>{v.unit}</CustomText>
+            {(stat === 'pace' || stat === 'speed') && paceNote && (
+              <CustomText variant="caption" color={paceNote.ahead ? colors.success : colors.inkMuted} numberOfLines={1}>{paceNote.text}</CustomText>
+            )}
           </View>
         );
       })}
     </View>
   );
+
+  // The goal (B23-2): said before the start; once going, time left on a time goal, a bar toward a distance goal, and the
+  // pace against the goal's in words (ahead or behind, never colour alone). Without a live distance (a treadmill with no
+  // Watch) the distance and pace are judged from the console at the end, and the screen says so.
+  const g = goal && goal.by.length ? resolveGoal(goal) : null;
+  const progress = goal && g ? goalProgress(goal, elapsedSec, distanceM) : null;
+  const paceNote = (() => {
+    if (!goal || !g?.paceSecPerKm || progress?.paceDeltaSecPerKm == null || !started) return null;
+    const ahead = progress.paceDeltaSecPerKm <= 0;
+    const target = ride ? formatPace(g.paceSecPerKm, unit, true) : formatPace(g.paceSecPerKm, unit).replace(` per ${unit}`, '');
+    return { ahead, text: ride ? `${ahead ? '▲ above' : '▼ below'} ${target}` : `${ahead ? '▲ ahead of' : '▼ behind'} ${target}` };
+  })();
+  const goalBlock = () => {
+    if (!goal || !g) return null;
+    const noLiveDistance = started && distanceM === null && kind.behind !== 'map' && (g.distanceM !== null || g.paceSecPerKm !== null);
+    const caption = !started
+      ? `Goal ${goalLine(goal, unit, ride)}`
+      : progress?.timeGoalSec != null
+        ? progress.timeLeftSec === 0
+          ? `Time goal ${formatDuration(progress.timeGoalSec)} reached`
+          : `of ${formatDuration(progress.timeGoalSec)} · ${formatDuration(progress.timeLeftSec)} left`
+        : null;
+    const fraction = started && progress?.distanceFraction != null ? progress.distanceFraction : null;
+    return (
+      <View style={{ gap: spacing.sm }}>
+        {caption && <CustomText variant="caption" color={colors.inkMuted} centered style={{ marginTop: -spacing.sm }}>{caption}</CustomText>}
+        {fraction !== null && g.distanceM !== null && (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel={`Distance goal ${formatDistance(g.distanceM, unit)}`} accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }} style={{ gap: spacing.xs }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <CustomText variant="caption" color={colors.inkMuted}>Goal {formatDistance(g.distanceM, unit)}</CustomText>
+              <CustomText variant="caption" color={colors.ink} style={{ fontWeight: '700' }}>{Math.round(fraction * 100)}%</CustomText>
+            </View>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceRaised }}>
+              <View style={{ width: `${fraction * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.data }} />
+            </View>
+          </View>
+        )}
+        {noLiveDistance && (
+          <View style={{ borderRadius: radius.md, backgroundColor: colors.surfaceRaised, paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+            <CustomText variant="caption" color={colors.inkMuted} centered>
+              Goal {goalLine(goal, unit, ride)}. Nothing here measures distance live, so it comes from the console when you finish.
+            </CustomText>
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const buttons = (size: number) => <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 28 }}>{controls(size)}</View>;
 
@@ -237,7 +293,7 @@ export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanc
         {hairline(true, split, gap)}
         {panelIn(
           { left: right + spacing.md, right: insets.right + spacing.md, top: headerTop, bottom: insets.bottom + spacing.lg },
-          <>{clock(76)}{numbers(true, 30)}{buttons(76)}</>,
+          <>{clock(76)}{goalBlock()}{numbers(true, 30)}{buttons(76)}</>,
           spacing.xl,
         )}
       </View>
@@ -252,7 +308,7 @@ export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanc
       <View style={{ flex: 1, backgroundColor: colors.ground }}>
         {watched({ left: 0, top: top + 56, width: left, height: height - top - 56 - insets.bottom }, ringsScale(Math.min(left - spacing.lg, height - top - 56 - insets.bottom), 0.75), { top: 16, right: 16, bottom: 16, left: 16 })}
         {header({ left: spacing.lg + insets.left, width: left - spacing.lg - insets.left, top }, false)}
-        {panelIn({ left: left + spacing.sm, right: insets.right + spacing.sm, top: insets.top + spacing.sm, bottom: insets.bottom + spacing.sm }, <>{clock(64)}{numbers(true, 26)}{buttons(64)}</>, spacing.md)}
+        {panelIn({ left: left + spacing.sm, right: insets.right + spacing.sm, top: insets.top + spacing.sm, bottom: insets.bottom + spacing.sm }, <>{clock(64)}{goalBlock()}{numbers(true, 26)}{buttons(64)}</>, spacing.md)}
       </View>
     );
   }
@@ -269,7 +325,7 @@ export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanc
         {header({ left: spacing.lg + insets.left, right: spacing.lg + insets.right, top }, true)}
         <View style={{ position: 'absolute', left: 0, right: 0, top: split - clockHeight, height: clockHeight, justifyContent: 'center' }}>{clock(72)}</View>
         {hairline(false, split, gap)}
-        {panelIn({ left: spacing.lg + insets.left, right: spacing.lg + insets.right, top: split + gap, bottom: insets.bottom + spacing.md }, <>{numbers(false, 30)}{buttons(84)}</>, spacing.xl)}
+        {panelIn({ left: spacing.lg + insets.left, right: spacing.lg + insets.right, top: split + gap, bottom: insets.bottom + spacing.md }, <>{goalBlock()}{numbers(false, 30)}{buttons(84)}</>, spacing.xl)}
       </View>
     );
   }
@@ -289,6 +345,7 @@ export const CardioSession = ({ name, kind, elapsedSec, running, logged, distanc
       {header({ left: spacing.lg, right: spacing.lg, top: headerTop }, true)}
       <Glass onLayout={h => setPanelHeight(h)} style={{ position: 'absolute', left: (width - panelWidth) / 2, width: panelWidth, bottom: panelBottom, ...panelStyle, paddingTop: spacing.lg, paddingBottom: spacing.xl }}>
         {clock(upright ? 64 : 60)}
+        {goalBlock()}
         {numbers(false)}
         {buttons(72)}
       </Glass>

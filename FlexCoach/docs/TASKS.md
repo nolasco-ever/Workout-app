@@ -35,7 +35,7 @@ Design first (canvas)
         next cycle's goal, live progress.
   - [x] Data, progression and records (longest, farthest, fastest pace).
   - [x] Exercise sheet: Goal and Progression cards.
-  - [ ] Cardio screen: goal under the clock, distance bar, pace ahead/behind.
+  - [x] Cardio screen: goal under the clock, distance bar, pace ahead/behind.
   - [ ] Cardio done screen (goal hit/missed, records) and the preview.
 
 ## Build 22 tester feedback (2026-11-25)

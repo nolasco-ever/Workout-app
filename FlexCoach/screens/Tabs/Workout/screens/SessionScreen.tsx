@@ -31,6 +31,7 @@ import { onWatchDistance, takeWatchDistance } from '../../../../data/liveActivit
 import { WatchLive, freshWatchLive, onWatchLive } from '../../../../data/liveActivity/watchLive';
 import { cardioScreenKind } from '../../../../data/engine/cardioScreen';
 import { CardioSession } from '../components/CardioSession';
+import { isRide, legacyGoal } from '../../../../data/engine/cardioGoal';
 import { useRouteRecorder } from '../components/useRouteRecorder';
 import { routeMeters, routeToSave } from '../../../../data/engine/route';
 import { useTick } from '../components/SessionHeader';
@@ -1064,6 +1065,9 @@ export const SessionScreen = () => {
         }}
         onPause={() => stopCardioTimer(routeExtra(cardioSet))}
         route={outdoorCardio ? route.points : null}
+        // A workout started before B23-2 has only a time and distance: read as a goal of those.
+        goal={cardioExercise.target.goal ?? legacyGoal(cardioExercise.target.distanceM, cardioExercise.target.durationSec)}
+        ride={isRide(cardioExercise.exerciseId)}
         onEnd={endCardio}
       />
     );
