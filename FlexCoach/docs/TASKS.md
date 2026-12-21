@@ -29,8 +29,14 @@ Small changes
 Design first (canvas)
 - [x] B23-4 iPhone Duo: the cardio screen runs under the Dynamic Island
       column in portrait, and the landscape layout covers the rings (fb-4).
-- [ ] B23-2 "We need better cardio goals" (fb-2). Plan with #19 cardio
-      records and #13 progression.
+- [ ] B23-2 "We need better cardio goals" (fb-2), with #19 cardio records.
+      Boards B23Goal* agreed 2026-12-20 (option B).
+  - [x] Goal rules (pure, tested): the third goal worked out, hit or miss,
+        next cycle's goal, live progress.
+  - [ ] Data, progression and records (longest, farthest, fastest pace).
+  - [ ] Exercise sheet: Goal and Progression cards.
+  - [ ] Cardio screen: goal under the clock, distance bar, pace ahead/behind.
+  - [ ] Cardio done screen (goal hit/missed, records) and the preview.
 
 ## Build 22 tester feedback (2026-11-25)
 

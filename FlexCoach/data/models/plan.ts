@@ -16,6 +16,31 @@ export interface ProgressionConfig {
   distanceStepM: number;
 }
 
+/** One part of a cardio goal (build 23, B23-2). Outdoor rides show pace as speed. */
+export type CardioGoalPart = 'distance' | 'time' | 'pace';
+
+/**
+ * A cardio exercise's goal: up to two of distance, time and pace, chosen by
+ * the user; the third follows from them, so the three always agree. One of
+ * the chosen parts may grow each cycle the goal is hit, by `step`.
+ */
+export interface CardioGoal {
+  /** The parts the user set, oldest first; at most two. */
+  by: CardioGoalPart[];
+  distanceM: number | null;
+  durationSec: number | null;
+  /** Seconds per kilometre, whatever unit is shown. */
+  paceSecPerKm: number | null;
+  /** The part that grows when the goal is hit; null holds the goal (goals set before B23-2 start so). */
+  grows: CardioGoalPart | null;
+  /**
+   * How much it grows a cycle, always positive: metres for distance,
+   * seconds for time (longer, or shorter when paired with a distance),
+   * seconds per km faster for pace, metres per second faster for a ride's speed.
+   */
+  step: number | null;
+}
+
 /**
  * The prescription for one exercise inside a workout. `repRangeMin` and
  * `repRangeMax` define the double-progression window: reps climb from the

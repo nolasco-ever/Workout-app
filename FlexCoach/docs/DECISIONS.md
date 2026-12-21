@@ -4,6 +4,58 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-20 19:37 · Cardio goals: build plan agreed, with three answers
+
+- **Project:** FlexCoach
+- **Type:** functional
+- **Decision:** The B23-2 build goes ahead as planned (goal rules, data and
+  progression with records, the exercise sheet, the cardio screen, the done
+  screen and preview; the Watch app and Live Activity unchanged). Time paired
+  with a distance shrinks as it progresses. Goals already in plans stay
+  fixed until the user picks one to grow. Cardio records (longest, farthest,
+  fastest pace) count toward the record badges. Editing a goal mid-cycle
+  applies from the next workout and becomes the base the next cycle grows
+  from.
+- **Why:** Nothing should change under the user's feet; cardio records are
+  records like any other; an edit is the user's new intent.
+- **Source:** build 23 feedback, B23-2 (fb-2).
+- **Decided by:** owner.
+
+## 2026-12-12 14:38 · Cardio goals: option B, one goal progresses, steps can be changed
+
+- **Project:** FlexCoach
+- **Type:** design and functional
+- **Decision:** The goal screen follows board B (choose up to two of
+  Distance, Time, Pace; only those get a field; the third is shown as a
+  line). The user picks one goal to progress, and only that one moves.
+  Default steps: time 2 min, distance 0.25 mi (0.5 km), pace 10 s per mile
+  faster; each can be changed on the exercise. A goal is hit when every
+  goal set is met; a miss holds it. Records: longest time, farthest
+  distance, fastest pace (pace on runs of 1 mile or more).
+- **Why:** With two goals set it's unclear which should move, so the user
+  says. The owner wants defaults but room to tune them. B reads closest to
+  what they had in mind.
+- **Source:** build 23 feedback, B23-2 (fb-2).
+- **Decided by:** owner.
+
+## 2026-12-12 13:10 · Cardio goals: time, distance and pace, kept in agreement, and they progress
+
+- **Project:** FlexCoach
+- **Type:** functional
+- **Decision:** A cardio exercise's goal can be any of time, distance and
+  pace (speed for rides), set in any combination. They must agree: with
+  two set the third follows (3 mi in 36 min is 12:00 a mile), and a
+  contradiction (3 mi, 36 min and 10:00 a mile) can't be entered. Goals
+  progress over cycles (more time, faster pace, more distance), replacing
+  the 2026-11-07 rule that a cardio target stays where it was set. Cardio
+  records (v1 #19) are folded into this work. How the goal screen looks
+  and how progression steps work are still open (canvas boards B23Goal*).
+- **Why:** The tester (owner) wanted real cardio goals; pace in particular
+  is something they want to track. The old goal was an optional time and
+  distance that never moved and was never shown during the run.
+- **Source:** build 23 feedback, B23-2 (fb-2).
+- **Decided by:** owner.
+
 ## 2026-12-12 12:54 · The cardio screen gets a layout per Duo posture
 
 - **Project:** FlexCoach
