@@ -1,6 +1,7 @@
+import { goalLine, isRide, planGoal } from '../../../data/engine/cardioGoal';
 import { MuscleGroup, Plan, ScheduleDay, WorkoutExercise } from '../../../data/models';
 import { getCatalogExercise } from '../../../data/catalog/exerciseCatalog';
-import { formatDistance, formatDuration, formatWeight } from '../../../data/engine/units';
+import { formatDuration, formatWeight } from '../../../data/engine/units';
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -74,6 +75,7 @@ export const describeEntry = (e: WorkoutExercise, unit: 'kg' | 'lb', dist: 'km' 
     case 'time':
       return `${e.sets} × ${formatDuration(e.startingDurationSec)}${w}`;
     case 'distance_time':
-      return `${formatDistance(e.startingDistanceM, dist)} in ${formatDuration(e.startingDurationSec)}`;
+      // The goal in one line (B23-2): "3.00 mi in 36:00 (12:00 per mi)", or "No goal".
+      return goalLine(planGoal(e), dist, isRide(e.exerciseId)) ?? 'No goal';
   }
 };

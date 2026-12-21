@@ -7,13 +7,14 @@ import { useAuth } from '../../../../data/auth/AuthProvider';
 import { Exercise, Session, SetTarget, WorkoutExercise, wantsWarmup } from '../../../../data/models';
 import { findWorkout } from '../../../../data/engine/schedule';
 import { goalFor, targetRepsLabel, targetWeightRange, targetsForCycle, warmupRamp } from '../../../../data/engine/progression';
-import { formatDistance, formatDuration, formatWeight } from '../../../../data/engine/units';
+import { formatDuration, formatWeight } from '../../../../data/engine/units';
 import { getCatalogExercise } from '../../../../data/catalog/exerciseCatalog';
 import { today } from '../../../../data/engine/dates';
 import { sessionRepository } from '../../../../data/repositories/sessionRepository';
 import { startWorkoutNow } from '../../../../data/services/workoutService';
 import { replacementTarget } from '../../../../data/engine/sessionExtras';
 import { isCardioItem } from '../../../../data/engine/planItems';
+import { goalLine, isRide, legacyGoal } from '../../../../data/engine/cardioGoal';
 import { newId } from '../../../../data/engine/ids';
 import { subscribeSwap } from '../components/swapChannel';
 import { CustomText } from '../../../../components/text/customText';
@@ -47,7 +48,8 @@ const describeTarget = (entry: WorkoutExercise, t: SetTarget, unit: 'kg' | 'lb',
     case 'time':
       return `${t.sets} × ${formatDuration(t.durationSec)}`;
     case 'distance_time':
-      return `${formatDistance(t.distanceM, dist)} in ${formatDuration(t.durationSec)}`;
+      // The cycle's goal in one line (B23-2); a target from before goals reads its time and distance as one.
+      return goalLine(t.goal ?? legacyGoal(t.distanceM, t.durationSec), dist, isRide(entry.exerciseId)) ?? 'No goal';
   }
 };
 

@@ -1,3 +1,4 @@
+import { goalLine } from './cardioGoal';
 import { WeightUnit } from '../models';
 import { ExerciseProgression, targetRepsLabel, targetWeightRange } from './progression';
 import { formatDistance, formatDuration, formatWeight } from './units';
@@ -13,6 +14,8 @@ export const weightSpan = (p: ExerciseProgression['target'], unit: WeightUnit): 
 const targetLine = (t: ExerciseProgression['target'], measurement: ExerciseProgression['measurement'], unit: WeightUnit): string => {
   if (measurement === 'time') return formatDuration(t.durationSec);
   if (measurement === 'distance_time') {
+    // A goal says itself (B23-2); the review has no exercise id to tell a ride, so pace stays pace.
+    if (t.goal && t.goal.by.length) return goalLine(t.goal, unit === 'kg' ? 'km' : 'mi') ?? '—';
     const distance = t.distanceM !== null ? formatDistance(t.distanceM, unit === 'kg' ? 'km' : 'mi') : null;
     const time = t.durationSec !== null ? formatDuration(t.durationSec) : null;
     return distance && time ? `${distance} in ${time}` : distance ?? time ?? '—';

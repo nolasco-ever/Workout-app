@@ -29,14 +29,14 @@ Small changes
 Design first (canvas)
 - [x] B23-4 iPhone Duo: the cardio screen runs under the Dynamic Island
       column in portrait, and the landscape layout covers the rings (fb-4).
-- [ ] B23-2 "We need better cardio goals" (fb-2), with #19 cardio records.
+- [x] B23-2 "We need better cardio goals" (fb-2), with #19 cardio records.
       Boards B23Goal* agreed 2026-12-20 (option B).
   - [x] Goal rules (pure, tested): the third goal worked out, hit or miss,
         next cycle's goal, live progress.
   - [x] Data, progression and records (longest, farthest, fastest pace).
   - [x] Exercise sheet: Goal and Progression cards.
   - [x] Cardio screen: goal under the clock, distance bar, pace ahead/behind.
-  - [ ] Cardio done screen (goal hit/missed, records) and the preview.
+  - [x] Cardio done screen (goal hit/missed, records) and the preview.
 
 ## Build 22 tester feedback (2026-11-25)
 
@@ -255,8 +255,8 @@ Design (canvas first)
     fb-3).
 18. Per-family tier designs for badges, back in the Badge Builder (build 18
     fb-14).
-19. Cardio records: define a cardio PR (distance, time, pace) and celebrate it
-    (build 18 fb-13).
+19. ~~Cardio records: define a cardio PR (distance, time, pace) and celebrate it
+    (build 18 fb-13).~~ Done with B23-2 (farthest, longest, fastest pace).
 20. Progression: a first-ever exercise ramped experimentally is calibration, not
     a ramp to extrapolate (build 18 fb-11). Goes with #13.
 21. Offline state for Firestore-backed screens instead of "Nothing here yet".

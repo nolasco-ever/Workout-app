@@ -20,6 +20,8 @@ import { BottomSheet } from '../../../../components/overlays/BottomSheet';
 import { TextField } from '../../../../components/inputs/TextField';
 import { useComfortableColumn } from '../../../../components/layout/useComfortableColumn';
 import { RouteMap } from '../../../../components/maps/RouteMap';
+import { formatPace, goalLine, isRide, judgeGoal, legacyGoal } from '../../../../data/engine/cardioGoal';
+import { CardioGoalPart } from '../../../../data/models';
 import { decodeRoute } from '../../../../data/engine/route';
 import { useTheme } from '../../../../theme';
 
@@ -134,20 +136,44 @@ export const CardioDone = ({ result, onDone }: { result: SessionResult; onDone: 
   const rows = cardioDoneRows(kind, set, watch, unit);
   const records = result.personalRecords;
 
+  // The goal (B23-2): hit or missed as the title, each part ticked against what was done. Judged again when a scan or
+  // the Watch's late distance lands; until then a distance or pace goal on a machine can't be judged yet.
+  const ride = isRide(exercise.exerciseId);
+  const goal = exercise.target.goal ?? legacyGoal(exercise.target.distanceM, exercise.target.durationSec);
+  const judged = goal.by.length ? judgeGoal(goal, { distanceM: set.distanceM, durationSec: set.durationSec ?? result.durationSec }) : null;
+  const line = judged ? goalLine(goal, unit, ride) : null;
+  const partFor = (key: string): CardioGoalPart | null => (key === 'distance' ? 'distance' : key === 'pace' || key === 'speed' ? 'pace' : null);
+  const tick = (part: CardioGoalPart) => {
+    const v = judged?.parts.find(p => p.part === part);
+    if (!v || v.hit === null) return null;
+    const goalText = part === 'distance' ? formatDistance(v.goal, unit) : part === 'time' ? formatDuration(v.goal) : formatPace(v.goal, unit, ride);
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
+        {v.hit && <Icon icon={generalIcons.check} size={13} color={colors.success} strokeWidth={3} />}
+        <CustomText variant="caption" color={v.hit ? colors.success : colors.inkMuted} style={{ fontWeight: '700' }}>{v.hit ? `goal ${goalText}` : `missed · goal ${goalText}`}</CustomText>
+      </View>
+    );
+  };
+  const title = judged?.hit === true ? 'Goal hit' : judged?.hit === false ? 'Goal missed' : `${exercise.exerciseName} done`;
+  const subtitle = !line ? null : judged?.hit === null ? `Goal ${line}.${kind.scan ? ' Scan the console to check it.' : ''}` : `${exercise.exerciseName} · ${line}`;
+  const recordLabel = (kind: string) => (kind === 'pace' ? (ride ? 'Fastest average speed' : 'Fastest pace') : kind === 'distance' ? 'Farthest' : kind === 'duration' ? 'Longest' : 'New best');
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ground }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[{ padding: spacing.xl, paddingBottom: spacing.lg, gap: spacing.lg, flexGrow: 1 }, column]}>
         <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.xl }}>
-          {kind.behind === 'graphic' && (
+          {kind.behind === 'graphic' && judged?.hit !== false && (
             <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.successTint, alignItems: 'center', justifyContent: 'center' }}>
               <Icon icon={generalIcons.check} color={colors.success} size={40} strokeWidth={3} />
             </View>
           )}
-          <CustomText variant="title" centered accessibilityRole="header">{exercise.exerciseName} done</CustomText>
+          <CustomText variant="title" centered accessibilityRole="header">{title}</CustomText>
+          {subtitle && <CustomText variant="body" color={colors.inkMuted} centered style={{ marginTop: -spacing.sm }}>{subtitle}</CustomText>}
           <View style={{ alignItems: 'center', gap: 2 }}>
             {/* One time, Start to Stop: its duration (owner, 2026-12-01). */}
             <CustomText variant="overline" color={colors.inkMuted}>Duration</CustomText>
             <CustomText style={{ fontFamily: fonts.display.bold, fontSize: 56, lineHeight: 62, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{formatDuration(set.durationSec ?? result.durationSec)}</CustomText>
+            {tick('time')}
           </View>
         </View>
 
@@ -166,12 +192,18 @@ export const CardioDone = ({ result, onDone }: { result: SessionResult; onDone: 
                       <CustomText variant="body">{row.label}</CustomText>
                       <Icon icon={generalIcons.camera} size={15} color={colors.inkMuted} />
                     </View>
-                    <CustomText variant="bodyStrong">{row.value}</CustomText>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <CustomText variant="bodyStrong">{row.value}</CustomText>
+                      {partFor(row.key) && tick(partFor(row.key)!)}
+                    </View>
                   </TouchableOpacity>
                 ) : (
                   <>
                     <CustomText variant="body" style={{ flex: 1 }}>{row.label}</CustomText>
-                    <CustomText variant="bodyStrong">{row.value}</CustomText>
+                    <View style={{ alignItems: 'flex-end', paddingVertical: spacing.sm }}>
+                      <CustomText variant="bodyStrong">{row.value}</CustomText>
+                      {partFor(row.key) && tick(partFor(row.key)!)}
+                    </View>
                   </>
                 )}
                 {row.scanned && (
@@ -203,12 +235,16 @@ export const CardioDone = ({ result, onDone }: { result: SessionResult; onDone: 
           <Card tone="accent">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
               <Icon icon={generalIcons.trophy} color={colors.accent} size={20} />
-              <CustomText variant="heading">{records.length === 1 ? 'New personal record' : `${records.length} new personal records`}</CustomText>
+              <CustomText variant="heading">{records.length === 1 ? 'New record' : `${records.length} new records`}</CustomText>
             </View>
+            {/* Cardio has three records (B23-2): each says which, and what it beat. */}
             {records.map(pr => (
-              <View key={pr.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.xs }}>
-                <CustomText variant="body">{pr.exerciseName}</CustomText>
-                <CustomText variant="bodyStrong" color={colors.accent}>{formatRecordValue(pr.kind, pr.value, weightUnit, unit)}</CustomText>
+              <View key={`${pr.exerciseId}-${pr.kind}`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs, gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <CustomText variant="body">{recordLabel(pr.kind)}</CustomText>
+                  {pr.previousValue !== null && <CustomText variant="caption" color={colors.inkMuted}>beating {pr.kind === 'pace' && ride ? formatPace(pr.previousValue, unit, true) : formatRecordValue(pr.kind, pr.previousValue, weightUnit, unit)}</CustomText>}
+                </View>
+                <CustomText variant="bodyStrong" color={colors.accent}>{pr.kind === 'pace' && ride ? formatPace(pr.value, unit, true) : formatRecordValue(pr.kind, pr.value, weightUnit, unit)}</CustomText>
               </View>
             ))}
           </Card>
