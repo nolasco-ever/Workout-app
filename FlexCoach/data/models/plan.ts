@@ -39,6 +39,12 @@ export interface CardioGoal {
    * seconds per km faster for pace, metres per second faster for a ride's speed.
    */
   step: number | null;
+  /**
+   * When the user last saved this goal, or the app last grew it into the
+   * plan. A goal newer than the one a cycle was judged against is taken as
+   * set: from the next workout, and the base the next cycle grows from.
+   */
+  setAt?: number;
 }
 
 /**
@@ -62,6 +68,8 @@ export interface WorkoutExercise {
   startingDurationSec: number | null;
   /** Starting distance for cardio. */
   startingDistanceM: number | null;
+  /** Cardio's goal (B23-2). Missing on entries from before it, which read their time and distance as a held goal (see planGoal). */
+  cardioGoal?: CardioGoal;
   /** Rest between sets, for the rest timer. */
   restSec: number;
   progression: ProgressionConfig;

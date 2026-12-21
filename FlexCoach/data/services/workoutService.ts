@@ -36,7 +36,7 @@ import {
   restoreLostCompletions,
   skipOccurrence,
 } from '../engine/schedule';
-import { ExerciseProgression, progressPlan, roundWarmupKg, targetsForCycle } from '../engine/progression';
+import { ExerciseProgression, progressPlan, roundWarmupKg, targetsForCycle, withGrownCardioGoals } from '../engine/progression';
 import { renumberSets } from '../engine/sets';
 import { healCycleReport, settleCycleReport } from '../engine/cycleReport';
 import { withPrefDefaults } from '../engine/notifications';
@@ -442,6 +442,9 @@ export const startNextCycle = async (uid: Id, given: Plan, cycle: Cycle): Promis
   // from the new cycle).
   const plan = (await planRepository.get(uid, given.id).catch(() => null)) ?? given;
   const closed = await cycleRepository.change(uid, cycle, latest => closeCycle(latest).cycle);
+  // Cardio goals that grew are written into the plan, so it shows (and edits from) the goal as it is now (B23-2).
+  const grownPlan = withGrownCardioGoals(plan, progressPlan(plan, await sessionRepository.listCompleted(uid), closed.id, 'lb'), Date.now());
+  if (grownPlan !== plan) await planRepository.save(uid, grownPlan);
   afterCycleFinished(uid, closed.id, closed.number, summarizeCycle(closed, [], []).completionRate).catch(err => console.warn('buddy activity failed', err));
   const next = generateCycle(plan, uid, nextCycleNumberAfter(closed), nextCycleStart(plan, closed, today()));
   await cycleRepository.save(uid, next);

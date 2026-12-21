@@ -1,5 +1,6 @@
 import { BaseDocument, Id, LocalDate, Timestamp } from './common';
 import { ExerciseKind, MeasurementType } from './exercise';
+import type { CardioGoal } from './plan';
 
 /**
  * What the app suggested for an exercise before the session started. Stored
@@ -19,6 +20,8 @@ export interface SetTarget {
    * timed and cardio exercises; the headline applies to every set then.
    */
   perSet?: SetGoal[];
+  /** Cardio's goal for the cycle (B23-2): the plan's, grown by the cycles it was hit. */
+  goal?: CardioGoal;
 }
 
 export interface SetGoal {

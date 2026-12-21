@@ -37,54 +37,90 @@ export const cardioStats = (session: Session, unit: DistanceUnit): { label: stri
     value: [c.distanceM ? formatDistance(c.distanceM, unit) : null, c.durationSec ? formatDuration(c.durationSec) : null].filter(Boolean).join(' · ') || 'Logged',
   }));
 
-/**
- * The single best value for an exercise across a set of sessions, by the
- * measure that matters for its type.
- */
-const bestValue = (ex: SessionExercise): { kind: PersonalRecord['kind']; value: number } | null => {
-  const done = workingSets(ex.sets);
-  if (done.length === 0) return null;
-  const max = (vals: (number | null)[]) => Math.max(...vals.map(v => v ?? -Infinity));
-  switch (ex.measurement) {
-    case 'weight_reps': {
-      const v = max(done.map(s => s.weightKg));
-      return isFinite(v) ? { kind: 'weight', value: v } : null;
-    }
-    case 'reps': {
-      const w = max(done.map(s => s.weightKg));
-      if (isFinite(w) && w > 0) return { kind: 'weight', value: w };
-      const r = max(done.map(s => s.reps));
-      return isFinite(r) ? { kind: 'reps', value: r } : null;
-    }
-    case 'time': {
-      const v = max(done.map(s => s.durationSec));
-      return isFinite(v) ? { kind: 'duration', value: v } : null;
-    }
-    case 'distance_time': {
-      const v = max(done.map(s => s.distanceM));
-      return isFinite(v) ? { kind: 'distance', value: v } : null;
-    }
+/** A cardio pace only counts toward the fastest-pace record over at least a mile (owner, 2026-12-20), so a short burst doesn't. */
+export const PACE_RECORD_MIN_M = 1609.344;
+
+type RecordKind = PersonalRecord['kind'];
+
+/** Pace is the one record where lower is better. */
+const beats = (kind: RecordKind, a: number, b: number): boolean => (kind === 'pace' ? a < b : a > b);
+const reaches = (kind: RecordKind, a: number, b: number): boolean => (kind === 'pace' ? a <= b : a >= b);
+
+/** A set's value by the kind of record. */
+const valueOf = (kind: RecordKind, set: LoggedSet): number | null => {
+  switch (kind) {
+    case 'weight':
+      return set.weightKg;
+    case 'reps':
+      return set.reps;
+    case 'duration':
+      return set.durationSec;
+    case 'distance':
+      return set.distanceM;
+    case 'pace':
+      return set.distanceM && set.distanceM >= PACE_RECORD_MIN_M && set.durationSec ? set.durationSec / (set.distanceM / 1000) : null;
   }
 };
 
-/** Best-ever value per exercise id. */
-export const computeRecords = (sessions: Session[]): Map<Id, { kind: PersonalRecord['kind']; value: number }> => {
-  const records = new Map<Id, { kind: PersonalRecord['kind']; value: number }>();
+/**
+ * The records an exercise's log can set, best first by the measure that
+ * matters for its type. Cardio has three (build 23, B23-2): farthest,
+ * longest, and fastest pace (seconds per km, lower is better).
+ */
+const bestValues = (ex: SessionExercise): { kind: RecordKind; value: number }[] => {
+  const done = workingSets(ex.sets);
+  if (done.length === 0) return [];
+  const best = (kind: RecordKind): { kind: RecordKind; value: number }[] => {
+    const vals = done.map(st => valueOf(kind, st)).filter((v): v is number => v !== null);
+    if (vals.length === 0) return [];
+    return [{ kind, value: kind === 'pace' ? Math.min(...vals) : Math.max(...vals) }];
+  };
+  switch (ex.measurement) {
+    case 'weight_reps':
+      return best('weight');
+    case 'reps': {
+      const w = best('weight');
+      return w.length && w[0].value > 0 ? w : best('reps');
+    }
+    case 'time':
+      return best('duration');
+    case 'distance_time':
+      return [...best('distance'), ...best('duration'), ...best('pace')];
+  }
+};
+
+const recordKey = (id: Id, kind: RecordKind) => `${id}|${kind}`;
+
+/** Best-ever value per exercise and kind of record. */
+const computeAllRecords = (sessions: Session[]): Map<string, number> => {
+  const records = new Map<string, number>();
   for (const s of sessions) {
     for (const ex of s.exercises) {
-      const best = bestValue(ex);
-      if (!best) continue;
       const id = canonicalExerciseId(ex.exerciseId);
-      const prev = records.get(id);
-      if (!prev || best.value > prev.value) records.set(id, best);
+      for (const best of bestValues(ex)) {
+        const key = recordKey(id, best.kind);
+        const prev = records.get(key);
+        if (prev === undefined || beats(best.kind, best.value, prev)) records.set(key, best.value);
+      }
     }
   }
   return records;
 };
 
-/** A set's value by the kind of record. */
-const valueOf = (kind: PersonalRecord['kind'], set: LoggedSet): number | null =>
-  kind === 'weight' ? set.weightKg : kind === 'reps' ? set.reps : kind === 'duration' ? set.durationSec : set.distanceM;
+/** Best-ever value per exercise id, by its main measure (a cardio exercise's farthest distance). */
+export const computeRecords = (sessions: Session[]): Map<Id, { kind: RecordKind; value: number }> => {
+  const records = new Map<Id, { kind: RecordKind; value: number }>();
+  for (const s of sessions) {
+    for (const ex of s.exercises) {
+      const best = bestValues(ex)[0];
+      if (!best) continue;
+      const id = canonicalExerciseId(ex.exerciseId);
+      const prev = records.get(id);
+      if (!prev || beats(best.kind, best.value, prev.value)) records.set(id, best);
+    }
+  }
+  return records;
+};
 
 /**
  * Personal records set during `sessions`, judged against everything in
@@ -95,32 +131,26 @@ const valueOf = (kind: PersonalRecord['kind'], set: LoggedSet): number | null =>
  * same session or any after.
  */
 export const findPersonalRecords = (sessions: Session[], history: Session[]): PersonalRecord[] => {
-  const prior = computeRecords(history);
-  const seen = new Map<Id, number>();
+  const prior = computeAllRecords(history);
+  const seen = new Map<string, number>();
   const prs: PersonalRecord[] = [];
   const ordered = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
   for (const s of ordered) {
     for (const ex of s.exercises) {
-      const best = bestValue(ex);
-      if (!best) continue;
       const id = canonicalExerciseId(ex.exerciseId);
-      let previous = Math.max(prior.get(id)?.value ?? -Infinity, seen.get(id) ?? -Infinity);
-      if (!isFinite(previous)) {
-        const first = workingSets(ex.sets).map(st => valueOf(best.kind, st)).find((v): v is number => v !== null);
-        if (first === undefined) continue;
-        previous = first;
-      }
-      seen.set(id, Math.max(best.value, previous));
-      if (best.value > previous) {
-        prs.push({
-          exerciseId: id,
-          exerciseName: ex.exerciseName,
-          kind: best.kind,
-          value: best.value,
-          previousValue: previous,
-          sessionId: s.id,
-          date: s.date,
-        });
+      for (const best of bestValues(ex)) {
+        const key = recordKey(id, best.kind);
+        const candidates = [prior.get(key), seen.get(key)].filter((v): v is number => v !== undefined);
+        let previous: number | undefined = candidates.length ? candidates.reduce((a, b) => (beats(best.kind, a, b) ? a : b)) : undefined;
+        if (previous === undefined) {
+          const first = workingSets(ex.sets).map(st => valueOf(best.kind, st)).find((v): v is number => v !== null);
+          if (first === undefined) continue;
+          previous = first;
+        }
+        seen.set(key, beats(best.kind, best.value, previous) ? best.value : previous);
+        if (beats(best.kind, best.value, previous)) {
+          prs.push({ exerciseId: id, exerciseName: ex.exerciseName, kind: best.kind, value: best.value, previousValue: previous, sessionId: s.id, date: s.date });
+        }
       }
     }
   }
@@ -137,7 +167,10 @@ export const recordSetIds = (session: Session, records: PersonalRecord[]): Set<I
   for (const pr of records) {
     if (pr.sessionId !== session.id) continue;
     const ex = session.exercises.find(e => canonicalExerciseId(e.exerciseId) === pr.exerciseId);
-    const set = ex && workingSets(ex.sets).find(st => (valueOf(pr.kind, st) ?? -Infinity) >= pr.value);
+    const set = ex && workingSets(ex.sets).find(st => {
+      const v = valueOf(pr.kind, st);
+      return v !== null && reaches(pr.kind, v, pr.value);
+    });
     if (set) out.add(set.id);
   }
   return out;
@@ -171,6 +204,12 @@ export const recordGain = (pr: Pick<PersonalRecord, 'kind' | 'value' | 'previous
     case 'distance': {
       const d = clean((toDisplayDistance(pr.value, distanceUnit) ?? 0) - (toDisplayDistance(prev, distanceUnit) ?? 0));
       return d > 0 ? { gain: `+${d} ${distanceUnit}`, from } : null;
+    }
+    case 'pace': {
+      // Faster is less time a mile (or km): the gain is the seconds saved, on the paces as shown.
+      const perUnit = (secPerKm: number) => Math.round(distanceUnit === 'mi' ? secPerKm * 1.609344 : secPerKm);
+      const d = perUnit(prev) - perUnit(pr.value);
+      return d > 0 ? { gain: `${formatDuration(d)} faster`, from } : null;
     }
   }
 };

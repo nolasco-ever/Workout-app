@@ -75,7 +75,8 @@ export interface CycleSummary {
 export interface PersonalRecord {
   exerciseId: Id;
   exerciseName: string;
-  kind: 'weight' | 'reps' | 'duration' | 'distance';
+  /** Cardio has three (B23-2): distance, duration and pace, in seconds per km, where lower is better. */
+  kind: 'weight' | 'reps' | 'duration' | 'distance' | 'pace';
   value: number;
   previousValue: number | null;
   sessionId: Id;

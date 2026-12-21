@@ -65,7 +65,8 @@ export interface SharingPrefs {
 /** The single best lift on record, for the card. */
 export interface BestRecord {
   exerciseName: string;
-  kind: 'weight' | 'reps' | 'duration' | 'distance';
+  /** Cardio has three (B23-2): distance, duration and pace, in seconds per km, where lower is better. */
+  kind: 'weight' | 'reps' | 'duration' | 'distance' | 'pace';
   value: number;
 }
 
@@ -174,7 +175,8 @@ export interface Activity extends BaseDocument {
   reactions?: Record<Id, ActivityReaction>;
 }
 
-export type RecordKind = 'weight' | 'reps' | 'duration' | 'distance';
+/** Pace (cardio, B23-2) is seconds per km, where lower is better. */
+export type RecordKind = 'weight' | 'reps' | 'duration' | 'distance' | 'pace';
 
 export interface SharedRecord {
   exerciseId: Id;

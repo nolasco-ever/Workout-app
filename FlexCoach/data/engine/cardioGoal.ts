@@ -1,4 +1,5 @@
-import { CardioGoal, CardioGoalPart, DistanceUnit } from '../models';
+import { CardioGoal, CardioGoalPart, DistanceUnit, WorkoutExercise } from '../models';
+import { cardioScreenKind } from './cardioScreen';
 import { M_PER_MI } from './units';
 
 /**
@@ -38,6 +39,13 @@ export const legacyGoal = (startingDistanceM: number | null, startingDurationSec
   if (startingDurationSec) by.push('time');
   return { ...emptyGoal(), by, distanceM: startingDistanceM || null, durationSec: startingDurationSec || null };
 };
+
+/** An exercise's goal as the plan has it: its own, or one set before B23-2 read as held. */
+export const planGoal = (entry: Pick<WorkoutExercise, 'cardioGoal' | 'startingDistanceM' | 'startingDurationSec'>): CardioGoal =>
+  entry.cardioGoal ?? legacyGoal(entry.startingDistanceM, entry.startingDurationSec);
+
+/** An outdoor ride, whose pace shows (and grows) as speed. */
+export const isRide = (exerciseId: string): boolean => cardioScreenKind(exerciseId).stats.includes('speed');
 
 /** All three parts: the chosen ones as set, the third worked out when two are set and have values. */
 export const resolveGoal = (goal: CardioGoal): { distanceM: number | null; durationSec: number | null; paceSecPerKm: number | null } => {

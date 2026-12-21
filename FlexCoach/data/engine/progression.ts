@@ -1,7 +1,8 @@
 import { sameExercise } from '../catalog/exerciseIds';
-import { Cycle, Id, LoggedSet, MeasurementType, Plan, Session, SessionExercise, SetGoal, SetTarget, WeightUnit, WorkoutExercise } from '../models';
+import { CardioGoal, Cycle, Id, LoggedSet, MeasurementType, Plan, Session, SessionExercise, SetGoal, SetTarget, WeightUnit, WorkoutExercise } from '../models';
 import { workingSets } from './sets';
 import { KG_PER_LB } from './units';
+import { grownGoal, isRide, judgeGoal, legacyGoal, planGoal, resolveGoal } from './cardioGoal';
 
 /**
  * Double progression, judged once per cycle.
@@ -186,6 +187,7 @@ export const progressExercise = (prescribed: WorkoutExercise, logs: SessionExerc
   // A timed hold or a cardio effort is one go, not sets, whatever an older plan entry says.
   const entry = isTimed(prescribed) ? { ...prescribed, sets: 1 } : prescribed;
   const judged = logs.filter(l => workingSets(l.sets).length > 0);
+  if (entry.measurement === 'distance_time') return progressCardio(entry, judged, logs[logs.length - 1] ?? fallback);
   if (judged.length === 0) {
     const base = logs[logs.length - 1] ?? fallback;
     if (!base) return summary(entry, null, initialTarget(entry), 'start', 0, 0);
@@ -293,22 +295,6 @@ export const progressExercise = (prescribed: WorkoutExercise, logs: SessionExerc
       return summary(entry, from, target, hitAll ? 'increase' : durationSec < targetSec ? 'drop' : 'hold', judged.length, hits, verdict, did);
     }
 
-    case 'distance_time': {
-      const last = done[done.length - 1];
-      const lastDistance = maxOf(last.map(s => s.distanceM)) ?? from.distanceM ?? entry.startingDistanceM;
-      const lastDuration = maxOf(last.map(s => s.durationSec)) ?? from.durationSec ?? entry.startingDurationSec;
-      // The target stays where it was set (owner, 2026-11-07): the plan's own target when it has one, else the one it had.
-      const target: SetTarget = {
-        sets: entry.sets,
-        reps: null,
-        weightKg: null,
-        durationSec: entry.startingDurationSec ?? from.durationSec,
-        distanceM: entry.startingDistanceM ?? from.distanceM,
-      };
-      const did: SetTarget = { sets: entry.sets, reps: null, weightKg: null, durationSec: lastDuration, distanceM: lastDistance };
-      // Cardio has no bar to clear, so no verdict.
-      return summary(entry, from, target, 'hold', judged.length, judged.length, null, did);
-    }
   }
 };
 
@@ -346,6 +332,57 @@ export const progressPlan = (plan: Plan, sessions: Session[], judgedCycleId: Id 
     }
   }
   return out;
+};
+
+/** A cardio target: the goal's distance and time (the third worked out), with the goal itself. */
+const cardioTarget = (entry: WorkoutExercise, goal: CardioGoal): SetTarget => {
+  const g = resolveGoal(goal);
+  return { sets: entry.sets, reps: null, weightKg: null, durationSec: g.durationSec, distanceM: g.distanceM, goal };
+};
+
+/**
+ * Next cycle's cardio goal (build 23, B23-2). Each session of the judged
+ * cycle is held to the goal it was asked; when every one met it, the part
+ * the user picked grows by its step, and otherwise the goal holds. A goal
+ * the user set (or the app grew into the plan) since then is taken as it
+ * is. Goals from before B23-2 grow nothing until a part is picked.
+ */
+const progressCardio = (entry: WorkoutExercise, judged: SessionExercise[], base: SessionExercise | null): ExerciseProgression => {
+  const inPlan = planGoal(entry);
+  const prior = judged[judged.length - 1]?.target ?? base?.target ?? null;
+  // Before B23-2 a target had no goal: the plan's own time and distance when it has them, else the ones it had.
+  const asked = prior?.goal ?? (inPlan.by.length || !prior ? inPlan : legacyGoal(prior.distanceM, prior.durationSec));
+  const lastDone = judged.length ? workingSets(judged[judged.length - 1].sets) : [];
+  const most = (vals: (number | null)[]) => (vals.some(v => v !== null) ? Math.max(...vals.map(v => v ?? 0)) : null);
+  const did: SetTarget | null = lastDone.length ? { sets: entry.sets, reps: null, weightKg: null, durationSec: most(lastDone.map(st => st.durationSec)), distanceM: most(lastDone.map(st => st.distanceM)) } : null;
+  if ((inPlan.setAt ?? 0) > (asked.setAt ?? 0) || judged.length === 0) {
+    return summary(entry, prior, cardioTarget(entry, (inPlan.setAt ?? 0) > (asked.setAt ?? 0) ? inPlan : asked), prior ? 'hold' : 'start', judged.length, 0, null, did);
+  }
+  const verdicts = judged.map(l => {
+    const sets = workingSets(l.sets);
+    return judgeGoal(l.target.goal ?? asked, { distanceM: most(sets.map(st => st.distanceM)), durationSec: most(sets.map(st => st.durationSec)) }).hit;
+  });
+  const hits = verdicts.filter(v => v === true).length;
+  const hit = asked.by.length > 0 && hits === verdicts.length;
+  const next = hit ? grownGoal(asked, isRide(entry.exerciseId)) : asked;
+  // A goal that can't be judged (no distance measured) has no verdict and holds.
+  const verdict: ProgressionVerdict | null = asked.by.length === 0 ? null : hit ? 'hit' : verdicts.some(v => v === false) ? 'missed' : null;
+  return summary(entry, prior, cardioTarget(entry, next), next !== asked ? 'increase' : 'hold', judged.length, hits, verdict, did);
+};
+
+/**
+ * The plan with each cardio goal that grew in the judged cycle written in,
+ * so the exercise sheet shows the goal as it is now and an edit starts from
+ * it. Stamped `now`, which also makes it the base for the cycle starting.
+ * The same plan back when nothing grew.
+ */
+export const withGrownCardioGoals = (plan: Plan, progressions: ExerciseProgression[], now: number): Plan => {
+  const grown = new Map(progressions.filter(p => p.measurement === 'distance_time' && p.change === 'increase' && p.target.goal).map(p => [p.workoutExerciseId, p.target.goal!]));
+  if (grown.size === 0) return plan;
+  return {
+    ...plan,
+    workouts: plan.workouts.map(w => ({ ...w, exercises: w.exercises.map(e => (grown.has(e.id) ? { ...e, cardioGoal: { ...grown.get(e.id)!, setAt: now } } : e)) })),
+  };
 };
 
 /** Targets for the sessions of `cycle`: what its previous cycle earned. */

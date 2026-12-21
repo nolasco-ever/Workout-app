@@ -47,7 +47,7 @@ export const formatDistance = (m: number | null, unit: DistanceUnit): string => 
  * "100 lb", "12 reps", "1:30", "0.92 mi". The one place record values are
  * formatted so the feed, the cards and the review screens agree.
  */
-export const formatRecordValue = (kind: 'weight' | 'reps' | 'duration' | 'distance', value: number, weightUnit: WeightUnit, distanceUnit: DistanceUnit): string => {
+export const formatRecordValue = (kind: 'weight' | 'reps' | 'duration' | 'distance' | 'pace', value: number, weightUnit: WeightUnit, distanceUnit: DistanceUnit): string => {
   switch (kind) {
     case 'weight':
       return formatWeight(value, weightUnit);
@@ -57,6 +57,9 @@ export const formatRecordValue = (kind: 'weight' | 'reps' | 'duration' | 'distan
       return formatDuration(value);
     case 'distance':
       return formatDistance(value, distanceUnit);
+    case 'pace':
+      // Stored in seconds per km.
+      return `${formatDuration(Math.round(distanceUnit === 'mi' ? value * (M_PER_MI / 1000) : value))} per ${distanceUnit}`;
   }
 };
 

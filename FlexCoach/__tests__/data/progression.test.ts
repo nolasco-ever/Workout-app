@@ -1,4 +1,5 @@
-import { buildPlannedSets, buildWarmupSets, previousCycleId, progressExercise, progressPlan, warmupRamp, warmupRestSec } from '../../data/engine/progression';
+import { buildPlannedSets, buildWarmupSets, previousCycleId, progressExercise, progressPlan, warmupRamp, warmupRestSec, withGrownCardioGoals } from '../../data/engine/progression';
+import { emptyGoal, setGoalGrows } from '../../data/engine/cardioGoal';
 import { describeProgression } from '../../data/engine/progressionCopy';
 import { kgToLb, lbToKg } from '../../data/engine/units';
 import { Session, SetTarget } from '../../data/models';
@@ -402,5 +403,62 @@ describe('warmupRestSec', () => {
     expect(warmupRestSec(90)).toBe(45);
     expect(warmupRestSec(180)).toBe(60);
     expect(warmupRestSec(20)).toBe(15);
+  });
+});
+
+describe('progressExercise: cardio goals (B23-2)', () => {
+  const MI = 1609.344;
+  // 3 mi in 36:00, growing distance by its default step.
+  const goal = { ...setGoalGrows({ ...emptyGoal(), by: ['distance', 'time'], distanceM: 3 * MI, durationSec: 2160 }, 'distance', 'mi'), setAt: 100 };
+  const run = entry({ measurement: 'distance_time', sets: 1, startingDistanceM: null, startingDurationSec: null, cardioGoal: goal });
+  const ran = (distanceM: number, durationSec: number, asked = goal) =>
+    lastSession({ distanceM: asked.distanceM, durationSec: asked.durationSec, goal: asked }, [set({ weightKg: null, reps: null, distanceM, durationSec })], run);
+
+  it('grows the picked part when the goal is hit', () => {
+    const p = progressExercise(run, [ran(3.02 * MI, 2050)], null, 'lb');
+    expect(p.verdict).toBe('hit');
+    expect(p.change).toBe('increase');
+    expect(p.target.goal?.distanceM).toBeCloseTo(3.25 * MI);
+    expect(p.target.distanceM).toBeCloseTo(3.25 * MI);
+    expect(p.target.durationSec).toBe(2160);
+    expect(describeProgression(p, 'lb').reason).toBe('You hit your goal in 1 of 1 session, so it grows');
+  });
+
+  it('holds the goal when it is missed', () => {
+    const p = progressExercise(run, [ran(2.5 * MI, 2160)], null, 'lb');
+    expect(p.verdict).toBe('missed');
+    expect(p.change).toBe('hold');
+    expect(p.target.goal?.distanceM).toBeCloseTo(3 * MI);
+  });
+
+  it('needs every session of the cycle to hit it', () => {
+    expect(progressExercise(run, [ran(3.1 * MI, 2100), ran(2 * MI, 2160)], null, 'lb').change).toBe('hold');
+  });
+
+  it('takes a goal set since the cycle was judged as it is, without growing it', () => {
+    const edited = entry({ ...run, cardioGoal: { ...goal, distanceM: 4 * MI, setAt: 200 } });
+    const p = progressExercise(edited, [ran(3.1 * MI, 2100)], null, 'lb');
+    expect(p.change).toBe('hold');
+    expect(p.target.goal?.distanceM).toBeCloseTo(4 * MI);
+  });
+
+  it('holds an old goal, with nothing picked to grow, even when hit', () => {
+    const old = entry({ measurement: 'distance_time', sets: 1, startingDistanceM: 3000, startingDurationSec: 1200 });
+    const p = progressExercise(old, [lastSession({ distanceM: 3000, durationSec: 1200 }, [set({ weightKg: null, reps: null, distanceM: 3200, durationSec: 1150 })], old)], null, 'kg');
+    expect(p.change).toBe('hold');
+    expect(p.verdict).toBe('hit');
+    expect(p.target).toMatchObject({ distanceM: 3000, durationSec: 1200 });
+  });
+
+  it('writes a grown goal into the plan, stamped, and leaves the plan alone otherwise', () => {
+    const plan = { ...rotationPlan(), workouts: [{ id: 'w', name: 'Run', order: 0, exercises: [run] }] };
+    const grown = progressExercise(run, [ran(3.02 * MI, 2050)], null, 'lb');
+    const next = withGrownCardioGoals(plan, [grown], 500);
+    expect(next.workouts[0].exercises[0].cardioGoal).toMatchObject({ setAt: 500 });
+    expect(next.workouts[0].exercises[0].cardioGoal?.distanceM).toBeCloseTo(3.25 * MI);
+    expect(withGrownCardioGoals(plan, [progressExercise(run, [ran(2 * MI, 2160)], null, 'lb')], 500)).toBe(plan);
+    // The cycle after takes the written goal as it is.
+    const after = progressExercise(next.workouts[0].exercises[0], [ran(3.02 * MI, 2050)], null, 'lb');
+    expect(after.target.goal?.distanceM).toBeCloseTo(3.25 * MI);
   });
 });

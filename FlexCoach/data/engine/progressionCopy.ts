@@ -48,8 +48,13 @@ export const describeProgression = (p: ExerciseProgression, unit: WeightUnit): {
       const held = formatDuration(p.from?.durationSec ?? p.target.durationSec);
       return p.change === 'increase' ? `You held ${held} every time in ${hit}` : p.change === 'drop' ? `You fell short of ${held} in ${missed}` : 'Same target as last cycle';
     }
-    // A cardio target stays where it was set (owner, 2026-11-07).
-    if (p.measurement === 'distance_time') return 'Same target as in your plan';
+    // Cardio goals (B23-2): a hit grows the part the user picked; a miss holds; nothing picked holds too.
+    if (p.measurement === 'distance_time') {
+      if (p.change === 'increase') return `You hit your goal in ${hit}, so it grows`;
+      if (p.verdict === 'missed') return `Missed your goal in ${missed}, so it stays`;
+      if (p.verdict === 'hit') return 'Goal hit. Pick a part to grow on the exercise to make it progress';
+      return 'Same goal as last cycle';
+    }
     const reps = p.from ? targetRepsLabel(p.from) : targetRepsLabel(p.target);
     // Say just what was missed (owner, 2026-11-07): the reps, the weight, or both.
     if (p.verdict === 'missed' && (p.change === 'hold' || p.change === 'drop')) {

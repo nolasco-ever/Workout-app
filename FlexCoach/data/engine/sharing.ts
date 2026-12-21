@@ -1,3 +1,4 @@
+import { PACE_RECORD_MIN_M } from './stats';
 import { sameExercise } from '../catalog/exerciseIds';
 import { sharedRouteLine } from './route';
 import { Id, LocalDate, RecordKind, Session, SessionExercise, SharedExercise, SharedSet, SharingPrefs, WeightUnit } from '../models';
@@ -119,7 +120,7 @@ export const RECORD_HISTORY_MAX = 60;
  */
 export const recordSeries = (sessions: Session[], exerciseId: Id, kind: RecordKind, max = RECORD_HISTORY_MAX): { date: LocalDate; value: number }[] => {
   const field = (set: { weightKg: number | null; reps: number | null; durationSec: number | null; distanceM: number | null }): number | null =>
-    kind === 'weight' ? set.weightKg : kind === 'reps' ? set.reps : kind === 'duration' ? set.durationSec : set.distanceM;
+    kind === 'weight' ? set.weightKg : kind === 'reps' ? set.reps : kind === 'duration' ? set.durationSec : kind === 'pace' ? (set.distanceM && set.durationSec && set.distanceM >= PACE_RECORD_MIN_M ? set.durationSec / (set.distanceM / 1000) : null) : set.distanceM;
   const points = [...sessions]
     .filter(s => s.status === 'completed')
     .sort((a, b) => a.startedAt - b.startedAt)
@@ -127,7 +128,8 @@ export const recordSeries = (sessions: Session[], exerciseId: Id, kind: RecordKi
       const ex = s.exercises.find(e => sameExercise(e.exerciseId, exerciseId));
       if (!ex) return [];
       const vals = ex.sets.filter(set => set.completed && !set.warmup).map(field).filter((v): v is number => v !== null);
-      return vals.length ? [{ date: s.date, value: Math.max(...vals) }] : [];
+      // Each session's best: the fastest pace is the lowest.
+      return vals.length ? [{ date: s.date, value: kind === 'pace' ? Math.min(...vals) : Math.max(...vals) }] : [];
     });
   return points.slice(-max);
 };

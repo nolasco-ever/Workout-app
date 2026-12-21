@@ -97,6 +97,8 @@ const recordFormat = (kind: RecordKind, u: Units) => (v: number): string => {
       return formatDuration(v);
     case 'distance':
       return String(toDisplayDistance(v, u.distance));
+    case 'pace':
+      return formatDuration(Math.round(u.distance === 'mi' ? v * 1.609344 : v));
   }
 };
 
@@ -123,7 +125,7 @@ const RecordRow = ({ name, value, line, units, divider }: { name: string; value:
             <>
               <LineChart points={points} height={160} format={recordFormat(rec.kind, units)} highlight={{ date: rec.date, label: 'New record' }} />
               <CustomText variant="caption" color={colors.inkMuted}>
-                Best {rec.kind === 'weight' ? 'weight' : rec.kind === 'reps' ? 'reps' : rec.kind === 'duration' ? 'time' : 'distance'} each session, {shortDate(points[0].date)} to {shortDate(points[points.length - 1].date)}.
+                Best {rec.kind === 'weight' ? 'weight' : rec.kind === 'reps' ? 'reps' : rec.kind === 'duration' ? 'time' : rec.kind === 'pace' ? 'pace' : 'distance'} each session, {shortDate(points[0].date)} to {shortDate(points[points.length - 1].date)}.
               </CustomText>
             </>
           ) : (

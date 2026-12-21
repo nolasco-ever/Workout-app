@@ -1,4 +1,4 @@
-import { currentStreakDays, findPersonalRecords, recordSetIds, totalVolumeKg, volumeByMuscle } from '../../data/engine/stats';
+import { currentStreakDays, findPersonalRecords, recordGain, recordSetIds, totalVolumeKg, volumeByMuscle } from '../../data/engine/stats';
 import { addDays } from '../../data/engine/dates';
 import { Session } from '../../data/models';
 import { lastSession, set } from './support/fixtures';
@@ -108,5 +108,32 @@ describe('the set that broke a record', () => {
     const today = session('c1', '2026-09-08', [lastSession({}, [set({ weightKg: 62.5 })])], 10);
     const other = { ...today, id: 'c2' };
     expect(recordSetIds(other, findPersonalRecords([today], history)).size).toBe(0);
+  });
+});
+
+describe('cardio records (B23-2)', () => {
+  const MI = 1609.344;
+  const runLog = (distanceM: number, durationSec: number) =>
+    lastSession({}, [set({ weightKg: null, reps: null, distanceM, durationSec })], { ...entryLike, measurement: 'distance_time' } as never);
+  const entryLike = { id: 'run', exerciseId: 'Running_Treadmill', exerciseName: 'Treadmill Running', measurement: 'distance_time', sets: 1 };
+
+  it('keeps three: farthest, longest, and fastest pace (lower is better)', () => {
+    const history = [session('h1', '2026-12-01', [runLog(3 * MI, 36 * 60)])];
+    const current = [session('c1', '2026-12-08', [runLog(3.1 * MI, 35 * 60)], 10)];
+    const prs = findPersonalRecords(current, history);
+    expect(prs.map(p => p.kind).sort()).toEqual(['distance', 'pace']);
+    const pace = prs.find(p => p.kind === 'pace')!;
+    expect(pace.value).toBeLessThan(pace.previousValue!);
+    expect(recordSetIds(current[0], prs).size).toBe(1);
+  });
+
+  it('counts pace only over a mile', () => {
+    const history = [session('h1', '2026-12-01', [runLog(0.5 * MI, 300)])];
+    const current = [session('c1', '2026-12-08', [runLog(0.6 * MI, 300)], 10)];
+    expect(findPersonalRecords(current, history).map(p => p.kind)).toEqual(['distance']);
+  });
+
+  it('says a faster pace as the seconds saved', () => {
+    expect(recordGain({ kind: 'pace', value: 420, previousValue: 450 }, 'lb', 'mi')).toEqual({ gain: '0:48 faster', from: '12:04 per mi' });
   });
 });
