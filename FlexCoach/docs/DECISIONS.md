@@ -4,6 +4,24 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-24 12:36 · Apple Health gets its own Profile screen, with two switches
+
+- **Project:** FlexCoach
+- **Type:** design and functional
+- **Decision:** A new Profile › Apple Health row opens a screen with two
+  separate switches: one for steps and weight, one for importing workouts.
+  Connecting steps and weight moves there from Home's steps card. "Not now"
+  on the Workout tab's first-time card turns workout import off, and the
+  card doesn't come back unless it's turned on in Profile. iOS's Health
+  permission text becomes "FlexCoach reads your steps, body weight and
+  workouts from Apple Health."
+- **Why:** Steps and weight are a different thing from whole workouts, so
+  the owner wants each turned on or off by itself, in one place. Boards
+  B24HealthProfileRow, B24HealthSettings, B24HealthSettingsOff and
+  B24HealthHomeSteps drawn for review.
+- **Source:** feature work, B22-19.
+- **Decided by:** owner.
+
 ## 2026-12-24 12:26 · Health import: the design is agreed, with shorter copy
 
 - **Project:** FlexCoach
