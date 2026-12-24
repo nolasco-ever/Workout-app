@@ -4,6 +4,30 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-24 12:26 · Health import: the design is agreed, with shorter copy
+
+- **Project:** FlexCoach
+- **Type:** design and functional
+- **Decision:** The four B24Health* boards are the design for Health import:
+  the first-time card on the Workout tab, the "new in Apple Health" card,
+  the sheet, and the imported workout's page. The copy is cut down: the
+  first card says "Workouts saved to Apple Health can be imported."; the
+  sheet says "Check the workouts you want to import." and has one button,
+  **Import**, which brings in the checked workouts. "Don't bring in the
+  others", "Counts like any workout…" and "It stays in Apple Health" are
+  gone. Imports count like any workout (plan, streak, goals, records,
+  badges). Workouts left unchecked when you tap Import are put away for
+  good, and only Profile › Apple Health › "Look again" brings them back. A
+  workout matches a planned item only when it's the same kind on the same
+  day; one done on another day comes in as an extra workout and the plan
+  doesn't move.
+- **Why:** Owner wanted the screens to say less and to leave out what's
+  implied ("Import" means the checked ones). Owner on matching days: "why
+  would a workout done on a different day count towards one on another
+  day...?"
+- **Source:** feature work, B22-19.
+- **Decided by:** owner.
+
 ## 2026-12-20 19:37 · Cardio goals: build plan agreed, with three answers
 
 - **Project:** FlexCoach

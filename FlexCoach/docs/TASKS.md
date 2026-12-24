@@ -89,9 +89,11 @@ Research
       2026-12-07). Agreed so far: cardio only, FlexCoach's own Watch workouts
       skipped; each import confirmed by hand (a Workout tab card, then a sheet
       to tick them); an import marks a planned cardio item done only when it
-      matches its kind; iPhone only for now. Design session on the canvas
-      first (the card, the sheet, the imported workout's page), whenever it's
-      picked up.
+      matches its kind; iPhone only for now. **Design agreed 2026-12-24**
+      (boards B24Health*): Import brings in the checked ones, the unchecked
+      are put away for good ("Look again" in Profile brings them back),
+      imports count like any workout, same kind and same day only. Next: the
+      build plan, then build.
 
 Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
 of these are fixed or addressed before build 23 is cut.
