@@ -83,7 +83,7 @@ Design (canvas first)
       start dot, chequered finish flag (beside the start on a loop).
 
 Research
-- [ ] B22-19 Matrix machine tap (GymKit) (fb-13): no third-party API on
+- [x] B22-19 Matrix machine tap (GymKit) (fb-13): no third-party API on
       iPhone; read the Fitness workout from Apple Health instead. Health import
       is now v1 (owner, 2026-11-25), see v1 #10. **Build 24, not 23** (owner,
       2026-12-07). Agreed so far: cardio only, FlexCoach's own Watch workouts
@@ -94,7 +94,9 @@ Research
       are put away for good ("Look again" in Profile brings them back),
       imports count like any workout, same kind and same day only. Profile ›
       Apple Health screen with separate switches for steps and weight and
-      for workouts (owner, 2026-12-24); boards agreed. Building.
+      for workouts (owner, 2026-12-24); boards agreed. Built 2026-12-24
+      (f8e4116..). Needs the healthImports Firestore rule deployed before
+      testers get it; untested on a phone.
 
 Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
 of these are fixed or addressed before build 23 is cut.

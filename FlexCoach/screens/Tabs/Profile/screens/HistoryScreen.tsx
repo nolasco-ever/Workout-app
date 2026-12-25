@@ -163,17 +163,22 @@ export const HistoryScreen = () => {
                 const logged = describeLogged([s]);
                 const volume = Math.round(toDisplayWeight(totalVolumeKg([s]), unit) ?? 0);
                 const duration = s.finishedAt ? formatDuration(Math.round((s.finishedAt - s.startedAt) / 1000)) : null;
+                const caption = `${[dateLabel(s.date), ...logged].join(' · ')}${volume ? ` · ${volume.toLocaleString()} ${unit}` : ''}${duration ? ` · ${duration}` : ''}`;
                 return (
                   <TouchableOpacity
                     key={s.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${s.workoutName}${s.health ? ', from Apple Health' : ''}, ${caption}`}
                     onPress={() => (wide ? choose({ kind: 'session', sessionId: s.id, workoutName: s.workoutName }) : navigation.navigate('SessionDetailScreen', { sessionId: s.id, workoutName: s.workoutName }))}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, backgroundColor: shown?.kind === 'session' && shown.sessionId === s.id ? colors.selectedTint : undefined }}
                   >
                     <View style={{ flex: 1 }}>
-                      <CustomText variant="bodyStrong">{s.workoutName}</CustomText>
-                      <CustomText variant="caption" color={colors.inkMuted}>
-                        {[dateLabel(s.date), ...logged].join(' · ')}{volume ? ` · ${volume.toLocaleString()} ${unit}` : ''}{duration ? ` · ${duration}` : ''}
-                      </CustomText>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                        <CustomText variant="bodyStrong" style={{ flexShrink: 1 }}>{s.workoutName}</CustomText>
+                        {/* Imported from Apple Health (B22-19). */}
+                        {s.health && <Icon icon={generalIcons.heart} size={14} color={colors.healthHeart} weight="fill" />}
+                      </View>
+                      <CustomText variant="caption" color={colors.inkMuted}>{caption}</CustomText>
                     </View>
                     <Icon icon={directionIcons.angleRight} size={18} color={colors.inactive} />
                   </TouchableOpacity>

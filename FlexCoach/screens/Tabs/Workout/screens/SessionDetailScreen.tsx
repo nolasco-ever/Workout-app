@@ -30,6 +30,9 @@ import { decodeRoute } from '../../../../data/engine/route';
 import { fromDraft, toDraft, Units, unitLabels } from '../components/setDrafts';
 import { watchStats } from '../../../../data/liveActivity/watchMetrics';
 import { withSharingDefaults } from '../../../../data/engine/sharing';
+import { goalLine, isRide, judgeGoal, legacyGoal } from '../../../../data/engine/cardioGoal';
+import { removeImported } from '../../../../data/services/healthImportService';
+import { HealthMark } from '../components/HealthImportCard';
 
 type Params = { SessionDetailScreen: { sessionId: string; workoutName?: string } };
 
@@ -200,6 +203,37 @@ export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { se
   // A cardio workout, read-only: its one entry and the done screen's rows, plus the Watch's max heart rate.
   const cardioSet = shown ? soleCardioSet(shown) : null;
   const cardioView = cardioSet && !editing && shown ? { set: cardioSet, rows: cardioDoneRows(cardioScreenKind(shown.exercises[0].exerciseId), cardioSet, shown.watch, units.distance) } : null;
+  // An imported workout is judged against the goal it came in under, as its done screen would have.
+  const importedGoal = (() => {
+    if (!cardioView || !shown?.health) return null;
+    const ex = shown.exercises[0];
+    const goal = ex.target.goal ?? legacyGoal(ex.target.distanceM, ex.target.durationSec);
+    const judged = goal.by.length ? judgeGoal(goal, { distanceM: cardioView.set.distanceM, durationSec: cardioView.set.durationSec }) : null;
+    const line = judged && judged.hit !== null ? goalLine(goal, units.distance, isRide(ex.exerciseId)) : null;
+    return line && judged ? { hit: judged.hit, line } : null;
+  })();
+  const [removing, setRemoving] = useState(false);
+  const confirmRemove = () =>
+    Alert.alert('Remove from FlexCoach?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          if (!uid || !shown) return;
+          setRemoving(true);
+          try {
+            await removeImported(uid, profile, shown);
+            if (embedded) setSession(null);
+            else navigation.goBack();
+          } catch (err) {
+            console.warn(err);
+            setRemoving(false);
+            Alert.alert('Something went wrong', 'It was not removed. Try again.');
+          }
+        },
+      },
+    ]);
   const recordSets = useMemo(
     () => (shown && earlier ? recordSetIds(shown, findPersonalRecords([shown], earlier.filter(e => e.id !== shown.id && e.startedAt < shown.startedAt))) : new Set<string>()),
     [shown, earlier],
@@ -229,11 +263,32 @@ export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { se
           {cardioView ? (
             <>
               <View style={{ gap: spacing.sm }}>
-                <CustomText variant="overline" color={colors.inkMuted}>{longDate(shown.date)}</CustomText>
+                {/* Imported from Apple Health (B22-19, board B24HealthPage): marked so, with what recorded it. */}
+                {shown.health ? (
+                  <View style={{ alignItems: 'center', gap: spacing.sm }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.md, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised }}>
+                      <HealthMark size={22} />
+                      <CustomText variant="label">From Apple Health</CustomText>
+                    </View>
+                    <CustomText variant="caption" color={colors.inkMuted} centered>
+                      {longDate(shown.date)} · {new Date(shown.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · {shown.health.source}
+                    </CustomText>
+                  </View>
+                ) : (
+                  <CustomText variant="overline" color={colors.inkMuted}>{longDate(shown.date)}</CustomText>
+                )}
                 <View style={{ alignItems: 'center', gap: 2 }}>
                   <CustomText variant="overline" color={colors.inkMuted}>Duration</CustomText>
                   <CustomText style={{ fontFamily: fonts.display.bold, fontSize: 44, lineHeight: 50, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{formatDuration(cardioView.set.durationSec ?? stats.duration)}</CustomText>
                 </View>
+                {importedGoal && (
+                  <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+                    {importedGoal.hit && <Icon icon={generalIcons.check} size={15} color={colors.success} />}
+                    <CustomText variant="label" color={importedGoal.hit ? colors.success : colors.inkMuted}>
+                      {importedGoal.hit ? 'Goal hit' : 'Goal missed'} · {importedGoal.line}
+                    </CustomText>
+                  </View>
+                )}
               </View>
               {cardioView.rows.length > 0 && (
                 <SurfaceCard style={{ paddingVertical: 0, paddingHorizontal: spacing.md }}>
@@ -260,6 +315,7 @@ export const SessionDetail = ({ sessionId, workoutName, embedded = false }: { se
                 </View>
               )}
               {cardioView.set.route && routesShared && <CustomText variant="caption" color={colors.inkMuted}>Buddies see this map too</CustomText>}
+              {shown.health && <PrimaryButton label="Remove from FlexCoach" variant="quiet" busy={removing} onPress={confirmRemove} />}
             </>
           ) : (
             <View>
