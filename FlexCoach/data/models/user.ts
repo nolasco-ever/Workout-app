@@ -39,6 +39,17 @@ export interface UserProfile extends BaseDocument {
   noticesSeen?: string[] | null;
   /** When badges already earned were granted in one go, on the first launch with achievements. */
   achievementsBackfilledAt?: Timestamp | null;
+  /** Importing workouts from Apple Health (B22-19). Absent until the user turns it on or says Not now. */
+  healthWorkouts?: HealthWorkoutsPrefs | null;
+}
+
+/** The workout import's switch and where its next look starts. */
+export interface HealthWorkoutsPrefs {
+  on: boolean;
+  /** Epoch ms the next look reads from; null reads the first two weeks. */
+  from: Timestamp | null;
+  /** When Health was last read, for the Apple Health screen. */
+  checkedAt: Timestamp | null;
 }
 
 /**

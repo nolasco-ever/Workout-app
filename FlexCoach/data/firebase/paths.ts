@@ -9,6 +9,9 @@ export const paths = {
   cycle: (uid: Id, cycleId: Id) => `users/${uid}/cycles/${cycleId}`,
   sessions: (uid: Id) => `users/${uid}/sessions`,
   session: (uid: Id, sessionId: Id) => `users/${uid}/sessions/${sessionId}`,
+  /** What was decided about each Apple Health workout, by Health's id (B22-19). */
+  healthImports: (uid: Id) => `users/${uid}/healthImports`,
+  healthImport: (uid: Id, externalId: string) => `users/${uid}/healthImports/${externalId}`,
   bodyWeight: (uid: Id) => `users/${uid}/bodyWeight`,
   bodyWeightEntry: (uid: Id, entryId: Id) => `users/${uid}/bodyWeight/${entryId}`,
   achievements: (uid: Id) => `users/${uid}/achievements`,

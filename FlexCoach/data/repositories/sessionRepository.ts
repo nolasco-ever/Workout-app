@@ -1,7 +1,7 @@
 import { sameExercise } from '../catalog/exerciseIds';
 import { paths } from '../firebase/paths';
 import { Id, LoggedSet, Session, WatchMetrics } from '../models';
-import { listDocs, orderBy, patchDoc, readDoc, touch, watchDocs, where, writeDoc, Unsubscribe } from './base';
+import { listDocs, orderBy, patchDoc, readDoc, removeDoc, touch, watchDocs, where, writeDoc, Unsubscribe } from './base';
 
 export const sessionRepository = {
   get: (uid: Id, sessionId: Id) => readDoc<Session>(paths.session(uid, sessionId)),
@@ -33,6 +33,9 @@ export const sessionRepository = {
     watchDocs<Session>(paths.sessions(uid), onChange, where('date', '>=', fromDate)),
 
   save: (uid: Id, session: Session) => writeDoc(paths.session(uid, session.id), touch(session)),
+
+  /** Only for a workout imported from Apple Health and then removed (B22-19); logged workouts are never deleted. */
+  remove: (uid: Id, sessionId: Id) => removeDoc(paths.session(uid, sessionId)),
 
   /**
    * Persist a single set. The whole session document is rewritten because

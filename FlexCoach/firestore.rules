@@ -45,6 +45,10 @@ service cloud.firestore {
       match /bodyWeight/{entryId} {
         allow read, write: if isOwner(uid);
       }
+      // Apple Health workouts imported or put away (B22-19).
+      match /healthImports/{externalId} {
+        allow read, write: if isOwner(uid);
+      }
       // Badges. The owner and the server write them (the server with the
       // admin SDK, outside these rules).
       match /achievements/{achievementId} {

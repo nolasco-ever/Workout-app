@@ -9,4 +9,5 @@ export const healthService: HealthService = {
   getDailySteps: async () => [],
   getWeightSamples: async () => [],
   saveWeight: async () => null,
+  getWorkouts: async () => [],
 };

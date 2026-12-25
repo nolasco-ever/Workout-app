@@ -61,7 +61,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>FlexCoach uses the camera to take a profile photo, to scan a buddy's Iron Card, and to read a cardio machine's console.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>FlexCoach reads your step count and body weight from Apple Health to show them on your Home tab.</string>
+	<string>FlexCoach reads your steps, body weight and workouts from Apple Health.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>FlexCoach writes the weigh-ins you log to Apple Health so your records stay in one place.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

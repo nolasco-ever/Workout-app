@@ -101,4 +101,7 @@ export const healthService: HealthService = {
       return null;
     }
   },
+
+  // Workout import is iPhone only for now (owner, 2026-12-07).
+  getWorkouts: async () => [],
 };
