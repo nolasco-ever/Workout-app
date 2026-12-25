@@ -110,6 +110,14 @@ export interface Session extends BaseDocument {
   watch?: WatchMetrics | null;
   /** A quick workout's kind, picked as it starts (v1 #10); its picker only offers that kind. Absent otherwise and on older sessions. */
   kind?: ExerciseKind;
+  /** Imported from Apple Health (B22-19) rather than logged in the app; absent otherwise. */
+  health?: HealthOrigin;
+}
+
+/** Where an imported workout came from: Health's id for it, and a line saying what recorded it ("Workout · Apple Watch", "Strava"). */
+export interface HealthOrigin {
+  externalId: string;
+  source: string;
 }
 
 /** The Watch's Health workout, summed up: active calories, and heart rate over the workout. */

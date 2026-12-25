@@ -4,6 +4,20 @@ Every decision the owner makes, newest first, with why. Open questions sit at th
 bottom until they're answered. Decisions before 2026-11-07 were recorded only in
 commit messages, `docs/RELEASES.md` and Claude's session notes.
 
+## 2026-12-24 19:27 · Apple Health screen agreed; no "access denied" message
+
+- **Project:** FlexCoach
+- **Type:** design and functional
+- **Decision:** The four Profile › Apple Health boards are agreed as drawn,
+  including Home's steps card pointing to the new screen. There is no
+  "Health access denied" state on the Workout cards: when nothing comes
+  in, the cards simply don't show.
+- **Why:** iOS never tells an app that reading was denied (Health looks
+  empty, on purpose, for privacy), so the earlier note's denied state
+  couldn't be built. Owner: "yes all looks good".
+- **Source:** feature work, B22-19.
+- **Decided by:** owner.
+
 ## 2026-12-24 12:36 · Apple Health gets its own Profile screen, with two switches
 
 - **Project:** FlexCoach

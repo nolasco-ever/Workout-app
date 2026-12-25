@@ -94,8 +94,7 @@ Research
       are put away for good ("Look again" in Profile brings them back),
       imports count like any workout, same kind and same day only. Profile ›
       Apple Health screen with separate switches for steps and weight and
-      for workouts (owner, 2026-12-24); boards drawn, waiting on review.
-      Then build.
+      for workouts (owner, 2026-12-24); boards agreed. Building.
 
 Additional feedback (2026-12-01; `build_22/additional_feedback/`). Owner: all
 of these are fixed or addressed before build 23 is cut.
