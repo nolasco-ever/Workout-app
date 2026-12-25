@@ -3,7 +3,9 @@ import {
   HealthWorkout,
   extraExerciseId,
   healthKindName,
+  healthDoesLine,
   healthSession,
+  healthStatsLine,
   healthWhen,
   healthWhenLong,
   isOwnWorkout,
@@ -160,5 +162,20 @@ describe('health import: when, in words', () => {
     expect(healthWhen(at('2026-12-09', 12), now)).toBe('Dec 9 12:00 pm');
     expect(healthWhenLong(at('2026-12-18', 18) + 2 * 60_000, now)).toBe('Fri, Dec 18, 6:02 pm');
     expect(healthWhenLong(at('2026-12-20', 0) + 5 * 60_000, now)).toBe('Today, 12:05 am');
+  });
+});
+
+describe('health import: the lines on the sheet', () => {
+  it('says what Health measured, pace for a run and calories without a distance', () => {
+    expect(healthStatsLine(hw(), 'mi')).toBe('35:40 · 3.05 mi · 11:42 per mi · 148 bpm');
+    expect(healthStatsLine(hw(), 'mi', true)).toBe('35:40 · 3.05 mi');
+    expect(healthStatsLine(hw({ activity: 'cycling', distanceM: null, durationSec: 1500, kcal: 210, avgBpm: 131 }), 'mi')).toBe('25:00 · 210 kcal · 131 bpm');
+  });
+
+  it('says what importing it will do', () => {
+    const now = at('2026-12-20', 9);
+    expect(healthDoesLine({ startedAt: at('2026-12-20', 7) }, 'Treadmill Running', now)).toBe("Marks today's Treadmill Running done");
+    expect(healthDoesLine({ startedAt: at('2026-12-18', 7) }, 'Run', now)).toBe("Marks Friday's Run done");
+    expect(healthDoesLine({ startedAt: at('2026-12-18', 7) }, null, now)).toBe('Comes in as an extra workout');
   });
 });

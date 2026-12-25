@@ -19,6 +19,7 @@ import { OnboardingStack } from '../screens/Onboarding/OnboardingStack';
 import { AccountScreen } from '../screens/Tabs/Profile/screens/AccountScreen';
 import { UnitsScreen } from '../screens/Tabs/Profile/screens/UnitsScreen';
 import { AppleHealthScreen } from '../screens/Tabs/Profile/screens/AppleHealthScreen';
+import { HealthImportScreen, type HealthImportParams } from '../screens/Tabs/Workout/screens/HealthImportScreen';
 import { healthService } from '../data/health';
 import { HistoryScreen } from '../screens/Tabs/Profile/screens/HistoryScreen';
 import { NotificationSettingsScreen } from '../screens/Tabs/Profile/screens/NotificationSettingsScreen';
@@ -59,7 +60,7 @@ import { startWatchMetricsSync } from '../data/liveActivity/watchMetrics';
 import { useWatchHome } from '../data/hooks/useWatchHome';
 import { useTheme } from '../theme';
 
-export type AppStackParams = BuddyRoutes & SessionRoutes & ReactionsParams & Omit<PlansStackParams, 'ExercisePickerScreen' | 'ExerciseDetailScreen'> & {
+export type AppStackParams = BuddyRoutes & SessionRoutes & ReactionsParams & HealthImportParams & Omit<PlansStackParams, 'ExercisePickerScreen' | 'ExerciseDetailScreen'> & {
     AuthStack: undefined;
     OnboardingStack: undefined;
     TabNavigator: undefined;
@@ -172,6 +173,8 @@ export const AppStack = () => {
                     <Stack.Screen name="WorkoutPreviewScreen" component={WorkoutPreviewScreen} options={({ route }) => opts.screen(route.params.occurrence.workoutName ?? 'Workout')} />
                     <Stack.Screen name="CycleReviewScreen" component={CycleReviewScreen} options={opts.screen('Cycle review')} />
                     <Stack.Screen name="SharingScreen" component={SharingScreen} options={opts.screen('What buddies see')} />
+                    {/* The Apple Health sheet slides up over the Workout tab (B22-19). */}
+                    <Stack.Screen name="HealthImportScreen" component={HealthImportScreen} options={({ navigation }) => opts.modal('From Apple Health', () => <HeaderButton icon={generalIcons.xMark} accessibilityLabel="Close" onPress={() => navigation.goBack()} />)} />
                     <Stack.Screen name="MissedWorkoutScreen" component={MissedWorkoutScreen} options={({ navigation }) => opts.modal('Workout missed', () => <HeaderButton icon={generalIcons.xMark} accessibilityLabel="Close" onPress={() => navigation.goBack()} />)} />
                     <Stack.Screen name="BuddyActivityScreen" component={BuddyActivityScreen} options={opts.screen('Buddy activity')} />
                     <Stack.Screen name="BuddyPlansScreen" component={BuddyPlansScreen} options={opts.screen('Plans from buddies')} />

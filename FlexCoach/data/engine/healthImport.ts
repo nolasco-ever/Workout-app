@@ -1,7 +1,9 @@
-import { Cycle, Id, LocalDate, Occurrence, Plan, Session, SessionExercise, Workout } from '../models';
+import { Cycle, DistanceUnit, Id, LocalDate, Occurrence, Plan, Session, SessionExercise, Workout } from '../models';
 import { CardioActivity, CardioKind, cardioKind } from '../liveActivity/cardioKind';
 import { isCardioItem } from './planItems';
 import { toLocalDate } from './dates';
+import { formatDistance, formatDuration } from './units';
+import { formatPace } from './cardioGoal';
 
 /**
  * Cardio from Apple Health (B22-19, boards B24Health*). Workouts recorded
@@ -218,4 +220,28 @@ export const healthWhenLong = (ms: number, nowMs: number): string => {
   const ago = daysAgo(d, new Date(nowMs));
   const day = ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
   return `${day}, ${clock(d)}`;
+};
+
+/** What Health measured, in a line. In full for the sheet ("35:40 · 3.05 mi · 11:42 per mi · 148 bpm"); short for the card ("35:40 · 3.05 mi"). Calories stand in for a distance that wasn't measured. */
+export const healthStatsLine = (w: HealthWorkout, unit: DistanceUnit, short = false): string => {
+  const parts = [formatDuration(w.durationSec)];
+  const distance = w.distanceM !== null && w.distanceM >= 10;
+  if (distance) parts.push(formatDistance(w.distanceM, unit));
+  else if (w.kcal !== null) parts.push(`${Math.round(w.kcal)} kcal`);
+  if (short) return parts.join(' · ');
+  if (distance && w.durationSec > 0 && (w.activity === 'running' || w.activity === 'walking' || (w.activity === 'cycling' && w.indoor !== true)))
+    parts.push(formatPace(w.durationSec / (w.distanceM! / 1000), unit, w.activity === 'cycling'));
+  if (w.avgBpm !== null) parts.push(`${Math.round(w.avgBpm)} bpm`);
+  return parts.join(' · ');
+};
+
+const FULL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** What importing it will do, in words: "Marks today's Treadmill Running done", "Marks Thursday's Run done", or "Comes in as an extra workout". */
+export const healthDoesLine = (w: Pick<HealthWorkout, 'startedAt'>, matchName: string | null, nowMs: number): string => {
+  if (!matchName) return 'Comes in as an extra workout';
+  const d = new Date(w.startedAt);
+  const ago = daysAgo(d, new Date(nowMs));
+  const day = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago < 7 ? FULL_WEEKDAYS[d.getDay()] : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `Marks ${day}'s ${matchName} done`;
 };

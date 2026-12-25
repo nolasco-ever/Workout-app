@@ -58,6 +58,8 @@ export interface ColorTokens {
   routeCasing: string;
   /** The ring round the route's start and finish markers, and the light squares of the finish flag. */
   markerRing: string;
+  /** The heart that marks a workout from Apple Health (B22-19). */
+  healthHeart: string;
   /** The dark squares of the finish flag. */
   flagDark: string;
   /** Overlay behind modals. */
@@ -94,6 +96,7 @@ export const ironLight: ColorTokens = {
   tabBarGround: '#F4F3F1',
   routeCasing: '#FFFFFF',
   markerRing: '#FFFFFF',
+  healthHeart: '#E8475F',
   flagDark: '#141517',
   scrim: 'rgba(26, 26, 28, 0.45)',
   transparent: 'rgba(0, 0, 0, 0)',
@@ -128,6 +131,7 @@ export const ironDark: ColorTokens = {
   tabBarGround: '#0D0E10',
   routeCasing: '#141517',
   markerRing: '#FFFFFF',
+  healthHeart: '#FF6B81',
   flagDark: '#141517',
   scrim: 'rgba(0, 0, 0, 0.6)',
   transparent: 'rgba(0, 0, 0, 0)',

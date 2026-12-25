@@ -26,6 +26,8 @@ import { NotificationPermissionCard } from '../../../../components/cards/Notific
 import { DayRow } from '../components/OccurrenceRow';
 import { TodayItemRow } from '../components/TodayItemRow';
 import { NoticeHost } from '../components/NoticeHost';
+import { HealthImportCard } from '../components/HealthImportCard';
+import { useHealthImport } from '../../../../data/hooks/useHealthImport';
 import { askNotToday, listNames } from '../components/notToday';
 import { AppStackParams } from '../../../../appNavigators/AppStack';
 import { devFlags } from '../../../../dev/flags';
@@ -84,6 +86,18 @@ export const WorkoutHomeScreen = () => {
 
   const { plan, cycle } = state;
   const loading = state.loading;
+  // Cardio from Apple Health (B22-19): offered once, then what's waiting, under Today.
+  const health = useHealthImport(plan, cycle);
+  const healthCard = (
+    <HealthImportCard
+      offerConnect={health.offerConnect}
+      offers={health.offers}
+      unit={profile?.distanceUnit ?? 'mi'}
+      onConnect={health.connect}
+      onNotNow={health.notNow}
+      onReview={() => (navigation as unknown as NavigationProp<AppStackParams>).navigate('HealthImportScreen', { offers: health.offers, plan, cycle })}
+    />
+  );
 
   const occurrences = cycle?.occurrences ?? [];
   const workoutsTotal = occurrences.filter(o => o.status !== 'rest').length;
@@ -256,6 +270,7 @@ export const WorkoutHomeScreen = () => {
               </Card>
             ) : null,
           quick: !resume ? quickButton : null,
+          health: healthCard,
           list: (
             <View>
               <CustomText variant="heading" style={{ marginBottom: spacing.sm }}>This cycle</CustomText>
@@ -329,6 +344,7 @@ export const WorkoutHomeScreen = () => {
             <CustomText variant="body" color={colors.inkMuted}>This plan is active but has no cycle running. Start one and today's workout appears here.</CustomText>
             <PrimaryButton label="Start cycle" busy={busy === 'cycle'} onPress={() => run('cycle', async () => { if (uid) await startFreshCycle(uid, plan); })} />
             {!resume && quickButton}
+            {healthCard}
           </View>
         )}
 
@@ -384,6 +400,7 @@ export const WorkoutHomeScreen = () => {
             )}
             <PrimaryButton label="Create a plan" variant={drafts.length ? 'outline' : 'filled'} onPress={() => openPlans()} />
             {!resume && quickButton}
+            {healthCard}
           </View>
         )}
 
@@ -394,6 +411,7 @@ export const WorkoutHomeScreen = () => {
             {cycleView.missed}
             {cycleView.permission}
             {cycleView.today}
+            {cycleView.health}
             {cycleView.quick}
             {cycleView.list}
           </>
@@ -407,6 +425,7 @@ export const WorkoutHomeScreen = () => {
               {cycleView.missed}
               {cycleView.permission}
               {cycleView.today}
+              {cycleView.health}
               {cycleView.quick}
             </View>
             <View style={{ flex: 1, alignSelf: 'flex-start' }}>{cycleView.list}</View>
@@ -423,6 +442,7 @@ export const WorkoutHomeScreen = () => {
               {cycleView.quick && <View style={{ flex: 1 }}>{cycleView.quick}</View>}
             </View>
             {cycleView.today}
+            {cycleView.health}
             {cycleView.list}
           </>
         )}
