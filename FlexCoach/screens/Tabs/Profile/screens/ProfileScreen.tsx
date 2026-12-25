@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ActivityIndicator, Alert, ScrollView, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from '../../../../components/layout/SafeAreaView';
 import { NavigationProp, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useAuth } from '../../../../data/auth/AuthProvider';
@@ -26,6 +26,7 @@ import { avatarIdOf } from '../../../../data/engine/avatars';
 import { AppStackParams } from '../../../../appNavigators/AppStack';
 import { dateLabel } from '../../../../components/charts/scale';
 import { toLocalDate } from '../../../../data/engine/dates';
+import { healthService } from '../../../../data/health';
 
 /** The avatar on the Profile tab. Big enough to be the focus of the top of the page. */
 const AVATAR = 120;
@@ -71,6 +72,10 @@ export const ProfileScreen = () => {
   const active = plans.find(p => p.status === 'active');
   const joined = profile ? dateLabel(toLocalDate(new Date(profile.createdAt))) : null;
   const placeholder = (title: string) => () => navigation.navigate('PlaceholderScreen', { title });
+  // What's on in Apple Health, in a line (B22-19): workout import is iPhone only.
+  const healthName = healthService.platformName === 'none' ? 'Health' : healthService.platformName;
+  const healthOn = [profile?.healthConnectedAt ? 'Steps and weight' : null, Platform.OS === 'ios' && profile?.healthWorkouts?.on ? 'Workouts' : null].filter(Boolean);
+  const healthLine = healthOn.length ? healthOn.join(' · ') : 'Off';
 
   const signOut = () =>
     Alert.alert('Sign out?', 'Your data stays in your account. Sign back in any time.', [
@@ -131,6 +136,7 @@ export const ProfileScreen = () => {
                 <Row icon={generalIcons.bell} title="Notifications" description="Reminders, rest timer, buddy activity" onPress={() => navigation.navigate('NotificationSettingsScreen')} />
                 <Row icon={generalIcons.eye} title="What buddies see" description="Workouts, records, totals, skipped days" divider onPress={() => navigation.navigate('SharingScreen')} />
                 <Row icon={generalIcons.ruler} title="Units" description={`${profile?.weightUnit === 'kg' ? 'Kilograms' : 'Pounds'} · ${profile?.distanceUnit === 'km' ? 'Kilometres' : 'Miles'}`} divider onPress={() => navigation.navigate('UnitsScreen')} />
+                <Row icon={generalIcons.heart} title={healthName} description={healthLine} divider onPress={() => navigation.navigate('AppleHealthScreen')} />
                 <Row icon={generalIcons.user} title="Account" description={user?.email ?? undefined} divider onPress={() => navigation.navigate('AccountScreen')} />
                 <Row icon={generalIcons.key} title="Privacy" divider onPress={placeholder('Privacy')} />
                 <Row icon={generalIcons.envelope} title="Contact us" divider onPress={placeholder('Contact us')} />

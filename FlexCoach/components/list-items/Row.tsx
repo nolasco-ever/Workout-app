@@ -17,14 +17,15 @@ interface Props {
   /** Draw a divider above. */
   divider?: boolean;
   onPress?: () => void;
-  tone?: 'default' | 'destructive';
+  /** `action`: the title in the action colour, for a row that does something rather than opening a screen. */
+  tone?: 'default' | 'destructive' | 'action';
 }
 
 /** Token-styled list row for settings, menus, and simple lists. Use inside a SurfaceCard with padding 0. */
 export const Row = ({ title, description, icon, iconColor, right, chevron, divider = false, onPress, tone = 'default' }: Props) => {
   const { colors, spacing, radius } = useTheme();
   const showChevron = chevron ?? !!onPress;
-  const titleColor = tone === 'destructive' ? colors.error : colors.ink;
+  const titleColor = tone === 'destructive' ? colors.error : tone === 'action' ? colors.accent : colors.ink;
   return (
     <TouchableOpacity
       onPress={onPress}

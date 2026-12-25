@@ -18,6 +18,8 @@ import { AuthStack } from '../screens/Auth/AuthStack';
 import { OnboardingStack } from '../screens/Onboarding/OnboardingStack';
 import { AccountScreen } from '../screens/Tabs/Profile/screens/AccountScreen';
 import { UnitsScreen } from '../screens/Tabs/Profile/screens/UnitsScreen';
+import { AppleHealthScreen } from '../screens/Tabs/Profile/screens/AppleHealthScreen';
+import { healthService } from '../data/health';
 import { HistoryScreen } from '../screens/Tabs/Profile/screens/HistoryScreen';
 import { NotificationSettingsScreen } from '../screens/Tabs/Profile/screens/NotificationSettingsScreen';
 import { PlaceholderScreen } from '../screens/placeholderScreen';
@@ -64,6 +66,8 @@ export type AppStackParams = BuddyRoutes & SessionRoutes & ReactionsParams & Omi
     NotificationsScreen: undefined;
     AccountScreen: undefined;
     UnitsScreen: undefined;
+    /** Profile › Apple Health (B22-19): steps and weight, and importing workouts. Also opened from Home's steps card. */
+    AppleHealthScreen: undefined;
     HistoryScreen: undefined;
     NotificationSettingsScreen: undefined;
     PlaceholderScreen: { title: string };
@@ -139,6 +143,7 @@ export const AppStack = () => {
                     <Stack.Screen name="NotificationsScreen" component={NotificationsScreen} options={opts.screen('Notifications')} />
                     <Stack.Screen name="AccountScreen" component={AccountScreen} options={opts.screen('Account')} />
                     <Stack.Screen name="UnitsScreen" component={UnitsScreen} options={opts.screen('Units')} />
+                    <Stack.Screen name="AppleHealthScreen" component={AppleHealthScreen} options={{ ...opts.screen(healthService.platformName === 'none' ? 'Health' : healthService.platformName), headerLargeTitle: true }} />
                     <Stack.Screen name="HistoryScreen" component={HistoryScreen} options={opts.screen('History')} />
                     <Stack.Screen name="NotificationSettingsScreen" component={NotificationSettingsScreen} options={opts.screen('Notifications')} />
                     <Stack.Screen name="PlaceholderScreen" component={PlaceholderScreen} options={({ route }) => opts.screen(route.params.title)} />

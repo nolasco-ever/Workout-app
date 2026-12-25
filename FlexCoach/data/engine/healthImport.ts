@@ -198,3 +198,24 @@ export const healthSession = (
     updatedAt: now,
   };
 };
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const clock = (d: Date) => `${d.getHours() % 12 === 0 ? 12 : d.getHours() % 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+const daysAgo = (d: Date, now: Date) => Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / DAY_MS);
+
+/** When, short (the card, the Apple Health screen): "Today 7:10 am", "Yesterday 6:02 pm", "Thu 6:02 pm", "Dec 9 6:02 pm". */
+export const healthWhen = (ms: number, nowMs: number): string => {
+  const d = new Date(ms);
+  const ago = daysAgo(d, new Date(nowMs));
+  const day = ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : ago > 1 && ago < 7 ? WEEKDAYS[d.getDay()] : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${day} ${clock(d)}`;
+};
+
+/** When, in full (the sheet): "Today, 7:10 am", "Thu, Dec 18, 6:02 pm". */
+export const healthWhenLong = (ms: number, nowMs: number): string => {
+  const d = new Date(ms);
+  const ago = daysAgo(d, new Date(nowMs));
+  const day = ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${day}, ${clock(d)}`;
+};

@@ -4,6 +4,8 @@ import {
   extraExerciseId,
   healthKindName,
   healthSession,
+  healthWhen,
+  healthWhenLong,
   isOwnWorkout,
   lookAgainFrom,
   lookFrom,
@@ -146,5 +148,17 @@ describe('health import: what comes in', () => {
     const planned = healthSession(hw(), 'user-1', ex, { planId: 'p', cycleId: 'c', occurrenceId: 'o', workoutId: 'w', workoutName: 'Treadmill Running' }, () => `id-${++n}`, 99);
     expect(planned).toMatchObject({ planId: 'p', cycleId: 'c', occurrenceId: 'o', workoutId: 'w' });
     expect(planned.kind).toBeUndefined();
+  });
+});
+
+describe('health import: when, in words', () => {
+  const now = at('2026-12-20', 9);
+  it('says today, yesterday, a weekday this week, else the date', () => {
+    expect(healthWhen(at('2026-12-20', 7) + 10 * 60_000, now)).toBe('Today 7:10 am');
+    expect(healthWhen(at('2026-12-19', 18) + 2 * 60_000, now)).toBe('Yesterday 6:02 pm');
+    expect(healthWhen(at('2026-12-18', 18), now)).toBe('Fri 6:00 pm');
+    expect(healthWhen(at('2026-12-09', 12), now)).toBe('Dec 9 12:00 pm');
+    expect(healthWhenLong(at('2026-12-18', 18) + 2 * 60_000, now)).toBe('Fri, Dec 18, 6:02 pm');
+    expect(healthWhenLong(at('2026-12-20', 0) + 5 * 60_000, now)).toBe('Today, 12:05 am');
   });
 });

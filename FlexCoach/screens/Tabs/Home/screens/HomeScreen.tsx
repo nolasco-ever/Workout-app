@@ -111,6 +111,7 @@ export const HomeScreen = () => {
   const ins = useInsights();
   const { unreadCount } = useNotificationFeed();
   const openNotifications = () => (navigation as unknown as NavigationProp<AppStackParams>).navigate('NotificationsScreen');
+  const openHealthSettings = () => (navigation as unknown as NavigationProp<AppStackParams>).navigate('AppleHealthScreen');
   const home = useWorkoutHome();
   const steps = useSteps();
   const { buddies } = useBuddies();
@@ -357,9 +358,10 @@ export const HomeScreen = () => {
                 <CustomText variant="body" color={colors.inkMuted}>{steps.platformName === 'none' ? 'Step tracking needs a phone with a health app.' : `${steps.platformName} isn't available on this device.`}</CustomText>
               ) : !steps.connected ? (
                 <>
-                  <CustomText variant="body" color={colors.inkMuted}>Connect {steps.platformName} to see today's steps and your weekly average. Weigh-ins sync both ways.</CustomText>
+                  {/* Turned on in Profile › Apple Health now, beside the workout import (B22-19). */}
+                  <CustomText variant="body" color={colors.inkMuted}>See today's steps and your weekly average here.</CustomText>
                   <View style={{ marginTop: spacing.md }}>
-                    <PrimaryButton label={`Connect ${steps.platformName}`} icon={generalIcons.personRunning} onPress={() => steps.connect()} />
+                    <PrimaryButton label={`Turn on in ${steps.platformName} settings`} variant="outline" onPress={openHealthSettings} />
                   </View>
                 </>
               ) : (
